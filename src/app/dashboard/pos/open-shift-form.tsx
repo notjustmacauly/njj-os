@@ -15,7 +15,14 @@ import { useToast } from "@/components/ui/toast";
 import type { BatchOption } from "./types";
 
 function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
+  // Manila calendar day, NOT UTC. toISOString() is UTC, so a shift opened
+  // before 8am Manila would otherwise default to the previous day.
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Manila",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
 }
 
 export function OpenShiftForm({
