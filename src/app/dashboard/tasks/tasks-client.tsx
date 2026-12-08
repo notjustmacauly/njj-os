@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ExternalLink, MessageSquare, Plus, Repeat, Check, Trash2, RotateCcw, ChevronRight, Lock, Search as SearchIcon } from "lucide-react";
 import { RecurringModal } from "./recurring-modal";
 import { createClient } from "@/lib/supabase/client";
@@ -141,6 +141,26 @@ export function TasksClient({
     else if (tab === "operations") setNewTask({ board: "admin", isPrivate: false });
     else setNewTask({ board: "marketing", isPrivate: false });
   }
+
+  // Deep link: /dashboard/tasks?new=1 (from the iPhone Tasks widget) opens the
+  // create-task composer. Optional &board=portfolio|operations|marketing picks
+  // the board + tab; default is a general Operations task.
+  const params = useSearchParams();
+  const openNew = params.get("new");
+  const newBoard = params.get("board");
+  React.useEffect(() => {
+    if (!openNew) return;
+    if (newBoard === "portfolio") {
+      setTab("portfolio");
+      setNewTask({ board: "admin", isPrivate: true });
+    } else if (newBoard === "marketing") {
+      setTab("marketing");
+      setNewTask({ board: "marketing", isPrivate: false });
+    } else {
+      setTab("operations");
+      setNewTask({ board: "admin", isPrivate: false });
+    }
+  }, [openNew, newBoard]);
 
   return (
     <div className="space-y-6">

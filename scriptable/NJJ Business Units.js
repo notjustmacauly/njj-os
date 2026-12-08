@@ -39,7 +39,7 @@ Core.run({
     const rjf = Core.val(njf && njf.revenue) || 0;
     const sum = rjj + rjf;
     if (sum > 0) {
-      Core.text(w, "REVENUE SHARE", { size: 11, color: Core.C.inkFaint, semibold: true });
+      Core.text(w, "REVENUE SHARE", { size: 13.5, color: Core.C.inkFaint, bold: true });
       w.addSpacer(6);
       const split = w.addStack();
       split.cornerRadius = 6;
@@ -74,10 +74,9 @@ Core.run({
 
     // ── LARGE: full per-unit rows, space-filling ────────────
     units.forEach((u, idx) => {
-      Core.divider(w, idx === 0 ? 11 : 10);
+      Core.divider(w, idx === 0 ? 13 : 12);
       unitRow(w, u, barW);
     });
-    w.addSpacer(); // flexible trailing
   },
 });
 
@@ -111,7 +110,7 @@ function unitRow(w, u, barW) {
   dot.backgroundColor = UNIT_COLOR[u.unit] || Core.C.berry;
   dot.cornerRadius = 4.5;
   titleRow.addSpacer(7);
-  Core.text(titleRow, u.name, { size: 14, color: Core.C.ink, bold: true });
+  Core.text(titleRow, u.name, { size: 15.5, color: Core.C.ink, bold: true });
   titleRow.addSpacer();
   Core.deltaChip(titleRow, u.growth_pct);
   w.addSpacer(7);

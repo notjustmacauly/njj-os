@@ -49,40 +49,39 @@ Core.run({
     const top = w.addStack();
     const left = top.addStack();
     left.layoutVertically();
-    Core.hero(left, "Net profit · MTD", Core.fmtPHPfull(net), { color: netColor, size: 36, sub: marginTxt });
-    left.addSpacer(7);
+    Core.hero(left, "Net profit · MTD", Core.fmtPHPfull(net), { color: netColor, size: 40, sub: marginTxt });
+    left.addSpacer(8);
     Core.deltaChip(left.addStack(), d.growth.net_pct, { label: `vs ${d.growth.basis}` });
     top.addSpacer();
-    const rimg = top.addImage(Core.ring(marginV == null ? 0 : marginV, { size: 110, lw: 15, fill: A, center: marginV == null ? "—" : `${Math.round(marginV)}%`, sub: "margin" }));
+    const rimg = top.addImage(Core.ring(marginV == null ? 0 : marginV, { size: 110, lw: 15, fill: A, center: marginV == null ? "—" : `${Math.round(marginV)}%`, sub: "margin", centerScale: 0.19 }));
     rimg.imageSize = new Size(110, 110);
 
     if (Array.isArray(d.trend) && d.trend.length > 1) {
-      w.addSpacer(); // flexible — distributes space so there's no mid-widget void
+      w.addSpacer(16); // fixed gap — content fills via larger type, not a stretched void
       const cap = w.addStack();
       cap.centerAlignContent();
-      Core.text(cap, "REVENUE — LAST 6 MONTHS", { size: 12, color: Core.C.inkFaint, semibold: true });
+      Core.text(cap, "REVENUE — LAST 6 MONTHS", { size: 13.5, color: Core.C.inkFaint, bold: true });
       cap.addSpacer();
-      Core.text(cap, Core.fmtPHP({ value: d.trend[d.trend.length - 1].revenue }), { size: 15, color: Core.C.berry, bold: true });
+      Core.text(cap, Core.fmtPHP({ value: d.trend[d.trend.length - 1].revenue }), { size: 17, color: Core.C.berry, heavy: true });
       w.addSpacer(7);
-      const img = w.addImage(Core.areaChart(d.trend.map((t) => t.revenue), 320, 108, Core.C.berry));
+      const img = w.addImage(Core.areaChart(d.trend.map((t) => t.revenue), 320, 118, Core.C.berry));
       img.resizable = true;
-      img.imageSize = new Size(320, 108);
+      img.imageSize = new Size(320, 118);
       w.addSpacer(3);
       const labels = w.addStack();
       for (let k = 0; k < d.trend.length; k++) {
-        Core.text(labels, mon(d.trend[k].month), { size: 11, color: Core.C.inkFaint });
+        Core.text(labels, mon(d.trend[k].month), { size: 12, color: Core.C.inkFaint, semibold: true });
         if (k < d.trend.length - 1) labels.addSpacer();
       }
     }
 
-    w.addSpacer(); // flexible — balances the chart spacer, pins KPIs to the lower third
-    Core.divider(w, 9);
+    Core.divider(w, 13);
     const row = w.addStack();
-    Core.kpi(row, "Revenue", Core.fmtPHP(d.revenue), { color: Core.C.berry, growth: d.growth.revenue_pct });
+    Core.kpi(row, "Revenue", Core.fmtPHP(d.revenue), { color: Core.C.berry, size: 23, growth: d.growth.revenue_pct });
     row.addSpacer();
-    Core.kpi(row, "Expenses", Core.fmtPHP(d.expenses), { color: Core.C.coral, growth: d.growth.expenses_pct });
+    Core.kpi(row, "Expenses", Core.fmtPHP(d.expenses), { color: Core.C.coral, size: 23, growth: d.growth.expenses_pct });
     row.addSpacer();
-    Core.kpi(row, "Margin", marginV == null ? "—" : `${marginV}%`, { color: Core.C.peri });
+    Core.kpi(row, "Margin", marginV == null ? "—" : `${marginV}%`, { color: Core.C.peri, size: 23 });
   },
 });
 

@@ -35,7 +35,7 @@ Core.run({
     const top = w.addStack();
     const left = top.addStack();
     left.layoutVertically();
-    Core.hero(left, "Cans sold · MTD", Core.fmtNum(sold.total), { color: A, size: ctx.fam === "large" ? 36 : 30 });
+    Core.hero(left, "Cans sold · MTD", Core.fmtNum(sold.total), { color: A, size: ctx.fam === "large" ? 38 : 30 });
     left.addSpacer(5);
     Core.deltaChip(left.addStack(), sold.growth_pct, { label: "vs last mo" });
     top.addSpacer();
@@ -53,8 +53,8 @@ Core.run({
 
     // ── LARGE: by-flavour bars, space-filling ───────────────
     if (ctx.fam === "large" && Array.isArray(sold.by_sku) && sold.by_sku.length) {
-      w.addSpacer(); // flexible
-      Core.text(w, "BY FLAVOUR — SOLD · ON HAND", { size: 11, color: Core.C.inkFaint, semibold: true });
+      w.addSpacer(16); // fixed gap — fill via larger type, not a stretched void
+      Core.text(w, "BY FLAVOUR — SOLD · ON HAND", { size: 13.5, color: Core.C.inkFaint, bold: true });
       w.addSpacer(8);
       const smax = Math.max(1, ...sold.by_sku.map((s) => Core.val(s.sold) || 0));
       sold.by_sku.forEach((s, i) => {
@@ -68,7 +68,6 @@ Core.run({
           { color: Core.C.berry, w: 300 },
         );
       });
-      w.addSpacer(); // flexible trailing
     }
   },
 });

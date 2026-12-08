@@ -44,9 +44,10 @@ Known limitations surfaced in each response's `meta.notes`:
 | File | What |
 |---|---|
 | `supabase/migrations/20261208120000_ceo_widgets.sql` | `widget_tokens`, `unit_targets`, token/target RPCs, additive read helpers |
-| `supabase/migrations/20261208140000_ceo_pending_payments.sql` | `ceo_pending_payments()` read helper (Pending Payments widget) |
+| `supabase/migrations/20261208150000_ceo_pending_payments.sql` | `ceo_pending_payments()` read helper (Pending Payments widget) |
+| `supabase/migrations/20261208160000_ceo_tasks.sql` | `ceo_tasks()` read helper (Tasks widget — caller's own open tasks) |
 | `src/lib/widgets/{jwt,auth,contract,respond}.ts` | token→JWT auth, JSON contract |
-| `src/app/api/widgets/v1/{overview,cashflow,business-units,njj,alerts,payments}/route.ts` | the 6 endpoints |
+| `src/app/api/widgets/v1/{overview,cashflow,business-units,njj,tasks,payments}/route.ts` | the 6 endpoints |
 | `src/app/dashboard/settings/widgets/*` | owner/partner page: issue token + set targets |
 | `scriptable/NJJ Widget Core.js` | shared design + data engine (ring gauges, area/bar charts, progress bars, delta chips). Import this. |
 | `scriptable/NJJ *.js` | the 6 widget scripts |
@@ -103,13 +104,15 @@ renders well at all three — the layout and chart change with the size:
 | NJJ Cash Flow | **Medium ★** (S/L) | runway **ring gauge** + A/R vs overdue vs A/P comparison bars · L adds account bars | *(blank)* · `company,last_month` |
 | NJJ Business Units | **Medium ★** (L) | NJJ-vs-NJF revenue **share bar** + per-unit **target progress bars** + growth chips | *(blank — shows NJJ + NJF)* |
 | NJJ NotJustJuice | **Large ★** (S/M) | cans sold hero + **target-completion ring** + revenue/GP · L adds by-flavour bars | `njj` · `njj,last_month` |
-| NJJ Alerts | **Medium ★** (S/L) | open-count **ring** + severity badges + colour-coded item list with value pills | *(blank)* |
+| NJJ Tasks | **Large ★** (M) | your open tasks, soonest-due first, colour-coded by due date + open/overdue count. Tap a row → Tasks page; **＋ New** → create-task form | *(blank)* |
 | NJJ Pending Payments | **Medium ★** (S/L) | outstanding hero + oldest-age chip + payments-vs-reimbursements **split bar** · L adds biggest open items | *(blank)* |
 
 - `unit`: `company` \| `njj` \| `njf`  ·  `period`: `mtd` (default) \| `last_month`
-- **Mix sizes** on the Home Screen: e.g. a Large *Exec Overview* up top, two
-  Small (*Alerts*, *NotJustJuice*) side by side, a Medium *Cash Flow* and
+- **Mix sizes** on the Home Screen: e.g. a Large *Exec Overview* up top, a Large
+  *Tasks* beside it, a Small *NotJustJuice*, and a Medium *Cash Flow* and
   *Pending Payments* below.
+- The **＋ New** button on the *Tasks* widget needs the widget set to
+  **When Interacting → Run Script** (so taps deep-link into the app).
 - Widgets refresh roughly every 20 min (iOS decides final timing). The last
   successful refresh time shows at the bottom of each widget.
 - Tap a widget to open the relevant page in the OS web app.

@@ -46,7 +46,7 @@ const THEMES = {
   cashflow: { accent: C.peri, g0: "#FFFFFF", g1: "#F0EDFB" },
   units: { accent: C.teal, g0: "#FFFFFF", g1: "#E9F6F3" },
   njj: { accent: C.berry, g0: "#FFFFFF", g1: "#FBEEF0" },
-  alerts: { accent: C.coral, g0: "#FFFFFF", g1: "#FCEEEA" },
+  tasks: { accent: C.teal, g0: "#FFFFFF", g1: "#E9F6F3" },
   payments: { accent: C.gold, g0: "#FFFFFF", g1: "#FBF3E2" },
 };
 
@@ -289,7 +289,7 @@ function progressRow(stack, label, value, pct, { color = C.berry, w = 120 } = {}
 }
 
 // ── Ring gauge (circular % with centred figure) ──────────────
-function ring(pct, { size = 118, lw = 13, track = C.creamDk, fill = C.berry, center, centerColor, sub } = {}) {
+function ring(pct, { size = 118, lw = 13, track = C.creamDk, fill = C.berry, center, centerColor, sub, centerScale = 0.25 } = {}) {
   const dc = new DrawContext();
   dc.size = new Size(size, size);
   dc.opaque = false;
@@ -330,18 +330,20 @@ function ring(pct, { size = 118, lw = 13, track = C.creamDk, fill = C.berry, cen
       dc.fillPath();
     }
   }
-  // centre figure
+  // centre figure — number (optionally with a small label beneath), as a
+  // group balanced on the circle's centre. centerScale shrinks longer figures
+  // (e.g. "-81%") so they read neatly instead of crowding the band.
   if (center != null) {
     dc.setTextAlignedCenter();
-    dc.setFont(roundedHeavy(size * 0.25));
+    dc.setFont(roundedHeavy(size * centerScale));
     dc.setTextColor(centerColor || C.ink);
-    dc.drawTextInRect(String(center), new Rect(0, cy - size * 0.21, size, size * 0.3));
+    dc.drawTextInRect(String(center), new Rect(0, cy - size * (centerScale - 0.04), size, size * 0.4));
   }
   if (sub != null) {
     dc.setTextAlignedCenter();
     dc.setFont(Font.semiboldSystemFont(size * 0.1));
     dc.setTextColor(C.inkSoft);
-    dc.drawTextInRect(String(sub), new Rect(0, cy + size * 0.1, size, size * 0.18));
+    dc.drawTextInRect(String(sub), new Rect(0, cy + size * 0.09, size, size * 0.18));
   }
   return dc.getImage();
 }

@@ -50,7 +50,7 @@ Core.run({
     const top = w.addStack();
     const left = top.addStack();
     left.layoutVertically();
-    Core.hero(left, "Outstanding", Core.fmtPHPfull(total), { color: A, size: ctx.fam === "large" ? 34 : 28 });
+    Core.hero(left, "Outstanding", Core.fmtPHPfull(total), { color: A, size: ctx.fam === "large" ? 36 : 28 });
     left.addSpacer(4);
     Core.text(left, `${Core.fmtPHP(d.pending_total)} to approve`, { size: 12, color: Core.C.inkSoft, semibold: true });
     top.addSpacer();
@@ -89,8 +89,8 @@ Core.run({
 
     // ── LARGE: biggest open items, space-filling ────────────
     if (ctx.fam === "large" && Array.isArray(d.items) && d.items.length) {
-      w.addSpacer(); // flexible
-      Core.text(w, "BIGGEST OPEN ITEMS", { size: 11, color: Core.C.inkFaint, semibold: true });
+      w.addSpacer(16); // fixed gap — fill via larger type, not a stretched void
+      Core.text(w, "BIGGEST OPEN ITEMS", { size: 13.5, color: Core.C.inkFaint, bold: true });
       w.addSpacer(8);
       d.items.slice(0, 5).forEach((it, i) => {
         if (i) w.addSpacer(11);
@@ -110,7 +110,6 @@ Core.run({
         row.addSpacer();
         Core.text(row, Core.fmtPHP(it.amount), { size: 15, color: Core.C.ink, rounded: true });
       });
-      w.addSpacer(); // flexible trailing
     }
   },
 });

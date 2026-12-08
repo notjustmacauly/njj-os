@@ -33,7 +33,7 @@ Core.run({
     const top = w.addStack();
     const left = top.addStack();
     left.layoutVertically();
-    Core.hero(left, "Cash position", Core.fmtPHPfull(cash), { color: A, size: ctx.fam === "large" ? 34 : 28 });
+    Core.hero(left, "Cash position", Core.fmtPHPfull(cash), { color: A, size: ctx.fam === "large" ? 36 : 28 });
     left.addSpacer(4);
     Core.text(left, `≈ ${Core.fmtPHP(d.runway.avg_monthly_burn)}/mo burn`, { size: 12, color: Core.C.inkSoft, semibold: true });
     top.addSpacer();
@@ -55,7 +55,7 @@ Core.run({
 
     // ── LARGE: comparison bars + accounts, space-filling ────
     const scale = Math.max(ar || 0, ap || 0, overdue || 0, 1);
-    w.addSpacer(); // flexible — no void under the hero
+    w.addSpacer(16); // fixed gap — fill via larger type, not a stretched void
     Core.progressRow(w, "Receivable (A/R)", Core.fmtPHP(d.receivables.outstanding), ((ar || 0) / scale) * 100, { color: Core.C.teal, w: 300 });
     w.addSpacer(12);
     Core.progressRow(w, "Overdue A/R", Core.fmtPHP(d.receivables.overdue), ((overdue || 0) / scale) * 100, { color: Core.C.coral, w: 300 });
@@ -63,8 +63,8 @@ Core.run({
     Core.progressRow(w, "Payable (A/P)", Core.fmtPHP(d.payables.approved), ((ap || 0) / scale) * 100, { color: Core.C.gold, w: 300 });
 
     if (Array.isArray(d.accounts) && d.accounts.length) {
-      w.addSpacer(); // flexible
-      Core.text(w, "ACCOUNTS", { size: 11, color: Core.C.inkFaint, semibold: true });
+      w.addSpacer(14);
+      Core.text(w, "ACCOUNTS", { size: 13.5, color: Core.C.inkFaint, bold: true });
       w.addSpacer(8);
       const amax = Math.max(1, ...d.accounts.map((a) => Math.abs(Core.val(a.balance) || 0)));
       d.accounts.slice(0, 3).forEach((a, i) => {
@@ -72,7 +72,6 @@ Core.run({
         Core.progressRow(w, a.name, Core.fmtPHP(a.balance), ((Core.val(a.balance) || 0) / amax) * 100, { color: A, w: 300 });
       });
     }
-    w.addSpacer(); // flexible trailing
   },
 });
 
