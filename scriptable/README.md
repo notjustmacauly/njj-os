@@ -44,11 +44,12 @@ Known limitations surfaced in each response's `meta.notes`:
 | File | What |
 |---|---|
 | `supabase/migrations/20261208120000_ceo_widgets.sql` | `widget_tokens`, `unit_targets`, token/target RPCs, additive read helpers |
+| `supabase/migrations/20261208140000_ceo_pending_payments.sql` | `ceo_pending_payments()` read helper (Pending Payments widget) |
 | `src/lib/widgets/{jwt,auth,contract,respond}.ts` | token→JWT auth, JSON contract |
-| `src/app/api/widgets/v1/{overview,cashflow,business-units,njj,alerts}/route.ts` | the 5 endpoints |
+| `src/app/api/widgets/v1/{overview,cashflow,business-units,njj,alerts,payments}/route.ts` | the 6 endpoints |
 | `src/app/dashboard/settings/widgets/*` | owner/partner page: issue token + set targets |
-| `scriptable/NJJ Widget Core.js` | shared library (import this) |
-| `scriptable/NJJ *.js` | the 5 widget scripts |
+| `scriptable/NJJ Widget Core.js` | shared design + data engine (ring gauges, area/bar charts, progress bars, delta chips). Import this. |
+| `scriptable/NJJ *.js` | the 6 widget scripts |
 
 ---
 
@@ -62,7 +63,7 @@ Known limitations surfaced in each response's `meta.notes`:
    - Confirm `SUPABASE_SERVICE_ROLE_KEY` is also set (used to resolve the token).
 3. **Deploy** (push to `main`).
 4. **Smoke test** — generate a token (step 2) and open, in a browser:
-   `https://notjustos.netlify.app/api/widgets/v1/overview?unit=company&token=PASTE`
+   `https://njj-os.netlify.app/api/widgets/v1/overview?unit=company&token=PASTE`
    A `200` with `"ok": true` means the JWT mint works. A `401` from the DB layer
    means the project no longer accepts legacy HS256 JWTs — tell me and I'll
    switch the mint to the project's asymmetric signing key.
@@ -78,7 +79,7 @@ In the OS: **Settings → iPhone widgets** (owner/partner only).
 ## 3. Install on iPhone (Scriptable)
 
 1. Install **Scriptable** (free, App Store).
-2. Put all six `scriptable/*.js` files into the **Scriptable** folder in iCloud
+2. Put all seven `scriptable/*.js` files into the **Scriptable** folder in iCloud
    Drive (Files app → iCloud Drive → Scriptable), keeping the **exact names** —
    the widgets `importModule("NJJ Widget Core")` by name. (Or paste each into a
    new script in the app using the same name.)
@@ -93,18 +94,37 @@ In the OS: **Settings → iPhone widgets** (owner/partner only).
 
 ### Widget / size / parameter reference
 
-| Widget script | Best sizes | Parameter examples |
-|---|---|---|
-| NJJ Exec Overview | S / M / L | `company` · `njj` · `company,last_month` |
-| NJJ Cash Flow | S / M / L | *(blank)* · `company,last_month` |
-| NJJ Business Units | M / L | *(blank — shows NJJ + NJF)* |
-| NJJ NotJustJuice | S / M / L | `njj` · `njj,last_month` |
-| NJJ Alerts | S / M / L | *(blank)* |
+Each widget is designed to look its best at a **recommended size** (★) but
+renders well at all three — the layout and chart change with the size:
+
+| Widget script | Recommended ★ | What each size shows | Parameter examples |
+|---|---|---|---|
+| NJJ Exec Overview | **Large ★** (S/M) | S hero net + Δ · M + margin ring + revenue/expense bars · L + 6-month revenue area chart + KPIs | `company` · `njj` · `company,last_month` |
+| NJJ Cash Flow | **Medium ★** (S/L) | runway **ring gauge** + A/R vs overdue vs A/P comparison bars · L adds account bars | *(blank)* · `company,last_month` |
+| NJJ Business Units | **Medium ★** (L) | NJJ-vs-NJF revenue **share bar** + per-unit **target progress bars** + growth chips | *(blank — shows NJJ + NJF)* |
+| NJJ NotJustJuice | **Large ★** (S/M) | cans sold hero + **target-completion ring** + revenue/GP · L adds by-flavour bars | `njj` · `njj,last_month` |
+| NJJ Alerts | **Medium ★** (S/L) | open-count **ring** + severity badges + colour-coded item list with value pills | *(blank)* |
+| NJJ Pending Payments | **Medium ★** (S/L) | outstanding hero + oldest-age chip + payments-vs-reimbursements **split bar** · L adds biggest open items | *(blank)* |
 
 - `unit`: `company` \| `njj` \| `njf`  ·  `period`: `mtd` (default) \| `last_month`
+- **Mix sizes** on the Home Screen: e.g. a Large *Exec Overview* up top, two
+  Small (*Alerts*, *NotJustJuice*) side by side, a Medium *Cash Flow* and
+  *Pending Payments* below.
 - Widgets refresh roughly every 20 min (iOS decides final timing). The last
   successful refresh time shows at the bottom of each widget.
 - Tap a widget to open the relevant page in the OS web app.
+
+### Design
+- **Hero numbers** are large and rounded; the figure that matters most on each
+  widget is the biggest thing on it. Secondary figures sit in a KPI row.
+- **Charts over digits**: ring gauges for % (margin, target, runway), an area
+  chart for the revenue trend, comparison/progress bars for A/R-vs-A/P, target
+  pace and flavour mix, and coloured split bars for revenue/spend share.
+- **Colour = meaning**: green up / coral down growth chips; each widget has its
+  own accent (berry, periwinkle, teal, gold) so they're distinguishable at a
+  glance on a crowded Home Screen.
+- **Honest**: missing data renders “—”, never a fake 0; ages are shown but
+  payments have no due date, so nothing is labelled “overdue”.
 
 ## Security notes
 - Token is opaque, hashed in the DB, revocable anytime (Settings → iPhone widgets).

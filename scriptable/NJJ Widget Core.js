@@ -1,37 +1,53 @@
 // ============================================================
-// NJJ Widget Core — shared library for the CEO Dashboard widgets
+// NJJ Widget Core — shared design + data engine for the CEO widgets
 // ============================================================
 // Import from each widget script with:  const Core = importModule("NJJ Widget Core")
 //
-// Responsibilities (kept here so all widgets stay consistent and the eventual
-// SwiftUI port has one contract to mirror):
-//   * Securely store + read the API base URL and widget token (iOS Keychain).
+// This module owns EVERYTHING shared so the widgets stay one visual system and
+// the eventual SwiftUI/WidgetKit port has a single contract to mirror:
+//   * Secure config (iOS Keychain): API base URL + widget token.
 //   * Authenticated, read-only fetch of the widget endpoints.
-//   * Brand-matched rendering helpers (colors from the web app).
+//   * A real chart toolkit drawn with DrawContext — ring gauges, area/line
+//     charts, bar charts — plus native progress bars, delta chips and hero
+//     numbers, so widgets show shape, not just digits.
 //   * null-safe formatting — missing data renders "—", never a fake 0.
-//   * Per-size layout harness, last-refresh stamp, and deep-link on tap.
+//   * Per-family layout harness, last-refresh stamp, deep-link on tap.
 //
 // Config per placed widget: set the widget's Parameter to "unit[,period]",
-//   e.g.  njj           → NotJustJuice, month-to-date
-//          njf,last_month → NotJustFriends, last month
-//          company        → whole business (default)
+//   njj  ·  njf  ·  company   (+ optional  ,mtd  or  ,last_month)
 // ============================================================
 
 const STORE_BASE = "njj_widget_base";
 const STORE_TOKEN = "njj_widget_token";
+const DEFAULT_BASE = "https://njj-os.netlify.app/api/widgets/v1";
 
+// ── Palette (matches the web app) ────────────────────────────
 const C = {
   ink: new Color("#1A1A2E"),
-  inkSoft: new Color("#5C5C6E"),
+  inkSoft: new Color("#6B6B7B"),
+  inkFaint: new Color("#9A9AA8"),
   berry: new Color("#A62655"),
-  coral: new Color("#E07856"),
-  green: new Color("#2E7D32"),
-  peri: new Color("#7B5BA8"),
-  yellow: new Color("#E8B547"),
+  berryDk: new Color("#7E1B41"),
+  coral: new Color("#E0563F"),
+  green: new Color("#1F9254"),
+  peri: new Color("#6D54C9"),
+  teal: new Color("#2A9D8F"),
+  gold: new Color("#D99A20"),
   cream: new Color("#FBF6EE"),
-  creamDk: new Color("#F4ECDF"),
-  border: new Color("#E8E0D6"),
+  creamDk: new Color("#EFE6D8"),
+  border: new Color("#E7DECF"),
   white: new Color("#FFFFFF"),
+  ink05: new Color("#1A1A2E", 0.05),
+};
+
+// Per-widget accent theme — a hero colour + a gradient wash for the card.
+const THEMES = {
+  overview: { accent: C.berry, g0: "#FFFFFF", g1: "#FBEFF2" },
+  cashflow: { accent: C.peri, g0: "#FFFFFF", g1: "#F0EDFB" },
+  units: { accent: C.teal, g0: "#FFFFFF", g1: "#E9F6F3" },
+  njj: { accent: C.berry, g0: "#FFFFFF", g1: "#FBEEF0" },
+  alerts: { accent: C.coral, g0: "#FFFFFF", g1: "#FCEEEA" },
+  payments: { accent: C.gold, g0: "#FFFFFF", g1: "#FBF3E2" },
 };
 
 // ── Config / credentials ─────────────────────────────────────
@@ -51,7 +67,7 @@ async function promptSetup() {
   const a = new Alert();
   a.title = "NJJ Widgets setup";
   a.message = "Paste the API base URL and widget token from the OS → Settings → iPhone widgets page.";
-  a.addTextField("API base URL", (existing && existing.base) || "https://notjustos.netlify.app/api/widgets/v1");
+  a.addTextField("API base URL", (existing && existing.base) || DEFAULT_BASE);
   a.addSecureTextField("Widget token", "");
   a.addAction("Save");
   a.addCancelAction("Cancel");
@@ -86,6 +102,9 @@ function parseParams(def) {
   }
   return { unit, period };
 }
+function family() {
+  return (typeof config !== "undefined" && config.widgetFamily) || "medium";
+}
 
 // ── Formatting (null-safe) ───────────────────────────────────
 function val(m) {
@@ -105,7 +124,9 @@ function fmtPHP(m) {
 function fmtPHPfull(m) {
   const v = val(m);
   if (v == null || isNaN(v)) return "—";
-  return "₱" + Math.round(Number(v)).toLocaleString("en-US");
+  const neg = v < 0;
+  const s = "₱" + Math.round(Math.abs(Number(v))).toLocaleString("en-US");
+  return neg ? "-" + s : s;
 }
 function fmtNum(m) {
   const v = val(m);
@@ -113,91 +134,267 @@ function fmtNum(m) {
   if (Math.abs(v) >= 1e4) return (v / 1e3).toFixed(1) + "k";
   return String(Math.round(Number(v)));
 }
-function fmtPct(v) {
+function pctText(v) {
   if (v == null || isNaN(v)) return "—";
-  const a = v > 0 ? "▲" : v < 0 ? "▼" : "•";
-  return `${a} ${Math.abs(v)}%`;
+  return `${Math.abs(v)}%`;
 }
 function trendColor(v) {
   if (v == null) return C.inkSoft;
   return v > 0 ? C.green : v < 0 ? C.coral : C.inkSoft;
 }
-
-// ── Layout primitives ────────────────────────────────────────
-function styleBg(w) {
-  const g = new LinearGradient();
-  g.colors = [C.white, C.cream];
-  g.locations = [0, 1];
-  w.backgroundGradient = g;
-  w.setPadding(14, 15, 12, 15);
+function clampPct(v) {
+  if (v == null || isNaN(v)) return 0;
+  return Math.max(0, Math.min(100, Number(v)));
 }
-function text(stack, s, { size = 12, color = C.ink, bold = false, semibold = false, op = 1, lines = 1, scale = 0.6 } = {}) {
+
+// ── Fonts ────────────────────────────────────────────────────
+function roundedBold(size) {
+  try {
+    return Font.boldRoundedSystemFont(size);
+  } catch (e) {
+    return Font.boldSystemFont(size);
+  }
+}
+function roundedHeavy(size) {
+  try {
+    return Font.heavyRoundedSystemFont(size);
+  } catch (e) {
+    return Font.heavySystemFont(size);
+  }
+}
+
+// ── Text primitive ───────────────────────────────────────────
+function text(stack, s, opt = {}) {
+  const { size = 12, color = C.ink, bold = false, semibold = false, heavy = false, rounded = false, op = 1, lines = 1, scale = 0.6 } = opt;
   const t = stack.addText(String(s));
-  t.font = bold ? Font.boldSystemFont(size) : semibold ? Font.semiboldSystemFont(size) : Font.systemFont(size);
+  if (rounded) t.font = heavy ? roundedHeavy(size) : roundedBold(size);
+  else t.font = heavy ? Font.heavySystemFont(size) : bold ? Font.boldSystemFont(size) : semibold ? Font.semiboldSystemFont(size) : Font.systemFont(size);
   t.textColor = color;
   t.textOpacity = op;
   t.lineLimit = lines;
   t.minimumScaleFactor = scale;
   return t;
 }
-function header(w, titleText, rightText) {
+
+// ── Card background + header ─────────────────────────────────
+function styleBg(w, theme) {
+  const th = theme || THEMES.overview;
+  const g = new LinearGradient();
+  g.colors = [new Color(th.g0), new Color(th.g1)];
+  g.locations = [0, 1];
+  g.startPoint = new Point(0, 0);
+  g.endPoint = new Point(0.3, 1);
+  w.backgroundGradient = g;
+  w.setPadding(14, 15, 13, 15);
+}
+function header(w, titleText, accent, rightText) {
   const row = w.addStack();
   row.centerAlignContent();
   const dot = row.addStack();
-  dot.size = new Size(8, 8);
-  dot.backgroundColor = C.berry;
-  dot.cornerRadius = 4;
-  row.addSpacer(6);
-  text(row, titleText, { size: 12, color: C.berry, semibold: true });
+  dot.size = new Size(9, 9);
+  dot.backgroundColor = accent || C.berry;
+  dot.cornerRadius = 4.5;
+  row.addSpacer(7);
+  text(row, titleText.toUpperCase(), { size: 10.5, color: accent || C.berry, bold: true });
   row.addSpacer();
-  if (rightText) text(row, rightText, { size: 10, color: C.inkSoft, op: 0.85 });
-  w.addSpacer(8);
+  if (rightText) {
+    const pill = row.addStack();
+    pill.setPadding(2, 7, 2, 7);
+    pill.backgroundColor = C.ink05;
+    pill.cornerRadius = 7;
+    text(pill, rightText, { size: 9.5, color: C.inkSoft, semibold: true });
+  }
+  w.addSpacer(9);
   return row;
 }
-function metricBlock(stack, label, value, color) {
+
+// ── Hero number + label ──────────────────────────────────────
+function hero(stack, label, value, { color = C.ink, size = 34, sub, subColor } = {}) {
   const s = stack.addStack();
   s.layoutVertically();
-  text(s, label, { size: 10, color: C.inkSoft });
+  if (label) text(s, label.toUpperCase(), { size: 9.5, color: C.inkFaint, semibold: true });
   s.addSpacer(2);
-  text(s, value, { size: 24, color: color || C.ink, bold: true });
-  return s;
-}
-function miniMetric(stack, label, value, color, sub) {
-  const s = stack.addStack();
-  s.layoutVertically();
-  text(s, label, { size: 9, color: C.inkSoft });
-  s.addSpacer(1);
-  text(s, value, { size: 15, color: color || C.ink, semibold: true });
-  if (sub) text(s, sub, { size: 9, color: trendColor(sub.v != null ? sub.v : null) });
-  return s;
-}
-// A compact labelled value with an optional growth line (arrow + colour).
-function kpi(stack, label, value, { color = C.ink, size = 16, growth = undefined } = {}) {
-  const s = stack.addStack();
-  s.layoutVertically();
-  text(s, label, { size: 9, color: C.inkSoft });
-  s.addSpacer(1);
-  text(s, value, { size, color, semibold: true });
-  if (growth !== undefined) {
+  text(s, value, { size, color, rounded: true, scale: 0.5 });
+  if (sub != null) {
     s.addSpacer(1);
-    text(s, fmtPct(growth), { size: 9, color: trendColor(growth) });
+    text(s, sub, { size: 10.5, color: subColor || C.inkSoft, semibold: true });
   }
   return s;
 }
-function freshness(w, generatedAt, extra) {
-  w.addSpacer(6);
-  const t = generatedAt ? new Date(generatedAt) : new Date();
-  const hh = String(t.getHours()).padStart(2, "0");
-  const mm = String(t.getMinutes()).padStart(2, "0");
-  const row = w.addStack();
-  row.centerAlignContent();
-  text(row, `updated ${hh}:${mm}`, { size: 9, color: C.inkSoft, op: 0.7 });
-  if (extra) {
-    row.addSpacer();
-    text(row, extra, { size: 9, color: C.inkSoft, op: 0.7 });
+
+// ── Delta chip (▲/▼ coloured pill) ───────────────────────────
+function deltaChip(stack, pct, { label } = {}) {
+  const up = pct != null && pct > 0;
+  const down = pct != null && pct < 0;
+  const col = up ? C.green : down ? C.coral : C.inkSoft;
+  const chip = stack.addStack();
+  chip.centerAlignContent();
+  chip.setPadding(3, 7, 3, 7);
+  chip.backgroundColor = new Color(col.hex, 0.13);
+  chip.cornerRadius = 8;
+  const arrow = pct == null ? "•" : up ? "▲" : down ? "▼" : "•";
+  text(chip, `${arrow} ${pctText(pct)}`, { size: 10.5, color: col, bold: true });
+  if (label) {
+    chip.addSpacer(4);
+    text(chip, label, { size: 9, color: C.inkFaint });
   }
+  return chip;
 }
-function sparkline(series, w, h, color) {
+
+// ── Labelled KPI (compact, optional growth) ──────────────────
+function kpi(stack, label, value, { color = C.ink, size = 17, growth = undefined } = {}) {
+  const s = stack.addStack();
+  s.layoutVertically();
+  text(s, label.toUpperCase(), { size: 9, color: C.inkFaint, semibold: true });
+  s.addSpacer(2);
+  text(s, value, { size, color, rounded: true, scale: 0.5 });
+  if (growth !== undefined) {
+    s.addSpacer(3);
+    const gr = s.addStack();
+    deltaChip(gr, growth);
+  }
+  return s;
+}
+
+// ── Native progress bar (crisp, fixed width) ─────────────────
+function progressBar(stack, pct, { color = C.berry, track = C.creamDk, w = 120, h = 8, minFill = 3 } = {}) {
+  const outer = stack.addStack();
+  outer.size = new Size(w, h);
+  outer.backgroundColor = track;
+  outer.cornerRadius = h / 2;
+  const p = clampPct(pct) / 100;
+  let fw = Math.round(w * p);
+  if (pct != null && pct > 0 && fw < minFill) fw = minFill;
+  if (fw > 0) {
+    const fill = outer.addStack();
+    fill.size = new Size(fw, h);
+    fill.backgroundColor = color;
+    fill.cornerRadius = h / 2;
+  }
+  return outer;
+}
+
+// A labelled progress row: label left, value right, bar beneath.
+function progressRow(stack, label, value, pct, { color = C.berry, w = 120 } = {}) {
+  const s = stack.addStack();
+  s.layoutVertically();
+  const top = s.addStack();
+  top.centerAlignContent();
+  text(top, label, { size: 11, color: C.ink, semibold: true });
+  top.addSpacer();
+  text(top, value, { size: 11, color: C.inkSoft, semibold: true });
+  s.addSpacer(4);
+  progressBar(s, pct, { color, w });
+  return s;
+}
+
+// ── Ring gauge (circular % with centred figure) ──────────────
+function ring(pct, { size = 118, lw = 13, track = C.creamDk, fill = C.berry, center, centerColor, sub } = {}) {
+  const dc = new DrawContext();
+  dc.size = new Size(size, size);
+  dc.opaque = false;
+  dc.respectScreenScale = true;
+  const cx = size / 2;
+  const cy = size / 2;
+  const r = (size - lw) / 2;
+  // track
+  const tp = new Path();
+  tp.addEllipse(new Rect(cx - r, cy - r, 2 * r, 2 * r));
+  dc.addPath(tp);
+  dc.setStrokeColor(track);
+  dc.setLineWidth(lw);
+  dc.strokePath();
+  // fill arc (segmented polyline, starts at 12 o'clock, clockwise)
+  const p = clampPct(pct) / 100;
+  if (p > 0) {
+    const steps = Math.max(2, Math.round(p * 160));
+    const start = -Math.PI / 2;
+    const path = new Path();
+    for (let i = 0; i <= steps; i++) {
+      const a = start + 2 * Math.PI * p * (i / steps);
+      const x = cx + r * Math.cos(a);
+      const y = cy + r * Math.sin(a);
+      if (i === 0) path.move(new Point(x, y));
+      else path.addLine(new Point(x, y));
+    }
+    dc.addPath(path);
+    dc.setStrokeColor(fill);
+    dc.setLineWidth(lw);
+    dc.strokePath();
+    // rounded end-caps (small discs at both ends)
+    for (const a of [start, start + 2 * Math.PI * p]) {
+      const d = new Path();
+      d.addEllipse(new Rect(cx + r * Math.cos(a) - lw / 2, cy + r * Math.sin(a) - lw / 2, lw, lw));
+      dc.addPath(d);
+      dc.setFillColor(fill);
+      dc.fillPath();
+    }
+  }
+  // centre figure
+  if (center != null) {
+    dc.setTextAlignedCenter();
+    dc.setFont(roundedHeavy(size * 0.25));
+    dc.setTextColor(centerColor || C.ink);
+    dc.drawTextInRect(String(center), new Rect(0, cy - size * 0.21, size, size * 0.3));
+  }
+  if (sub != null) {
+    dc.setTextAlignedCenter();
+    dc.setFont(Font.semiboldSystemFont(size * 0.1));
+    dc.setTextColor(C.inkSoft);
+    dc.drawTextInRect(String(sub), new Rect(0, cy + size * 0.1, size, size * 0.18));
+  }
+  return dc.getImage();
+}
+
+// ── Area / line chart with soft fill ─────────────────────────
+function areaChart(series, w, h, color) {
+  const dc = new DrawContext();
+  dc.size = new Size(w, h);
+  dc.opaque = false;
+  dc.respectScreenScale = true;
+  const vals = (series || []).map((x) => Number(x) || 0);
+  const n = vals.length;
+  if (n < 2) return dc.getImage();
+  const max = Math.max(...vals);
+  const min = Math.min(...vals, 0);
+  const pad = 6;
+  const span = max - min || 1;
+  const px = (i) => pad + (w - 2 * pad) * (i / (n - 1));
+  const py = (v) => h - pad - (h - 2 * pad) * ((v - min) / span);
+  // fill
+  const fp = new Path();
+  fp.move(new Point(px(0), h - pad));
+  for (let i = 0; i < n; i++) fp.addLine(new Point(px(i), py(vals[i])));
+  fp.addLine(new Point(px(n - 1), h - pad));
+  fp.closeSubpath();
+  dc.addPath(fp);
+  dc.setFillColor(new Color(color.hex, 0.14));
+  dc.fillPath();
+  // line
+  const lp = new Path();
+  lp.move(new Point(px(0), py(vals[0])));
+  for (let i = 1; i < n; i++) lp.addLine(new Point(px(i), py(vals[i])));
+  dc.addPath(lp);
+  dc.setStrokeColor(color);
+  dc.setLineWidth(2.5);
+  dc.strokePath();
+  // end dot
+  const dot = new Path();
+  dot.addEllipse(new Rect(px(n - 1) - 4, py(vals[n - 1]) - 4, 8, 8));
+  dc.addPath(dot);
+  dc.setFillColor(color);
+  dc.fillPath();
+  const halo = new Path();
+  halo.addEllipse(new Rect(px(n - 1) - 6.5, py(vals[n - 1]) - 6.5, 13, 13));
+  dc.addPath(halo);
+  dc.setStrokeColor(new Color(color.hex, 0.3));
+  dc.setLineWidth(2);
+  dc.strokePath();
+  return dc.getImage();
+}
+
+// ── Bar chart (last bar highlighted) ─────────────────────────
+function barChart(series, w, h, color, { highlightLast = true } = {}) {
   const dc = new DrawContext();
   dc.size = new Size(w, h);
   dc.opaque = false;
@@ -206,37 +403,61 @@ function sparkline(series, w, h, color) {
   const n = vals.length;
   if (n === 0) return dc.getImage();
   const max = Math.max(1, ...vals.map((v) => Math.abs(v)));
-  const gap = n > 8 ? 2 : 4;
+  const gap = n > 8 ? 3 : 6;
   const bw = (w - gap * (n - 1)) / n;
   for (let i = 0; i < n; i++) {
-    const bh = Math.max(2, (Math.abs(vals[i]) / max) * (h - 2));
+    const bh = Math.max(3, (Math.abs(vals[i]) / max) * (h - 3));
     const x = i * (bw + gap);
     const y = h - bh;
     const p = new Path();
-    p.addRoundedRect(new Rect(x, y, bw, bh), 2, 2);
+    p.addRoundedRect(new Rect(x, y, bw, bh), 3, 3);
     dc.addPath(p);
-    dc.setFillColor(i === n - 1 ? (color || C.berry) : new Color((color || C.berry).hex, 0.45));
+    const last = i === n - 1 && highlightLast;
+    dc.setFillColor(last ? color : new Color(color.hex, 0.35));
     dc.fillPath();
   }
   return dc.getImage();
 }
 
-// ── State cards ──────────────────────────────────────────────
-function setupNeeded(w, titleText) {
-  header(w, titleText || "NJJ Widgets");
-  text(w, "Tap to set up", { size: 16, color: C.ink, bold: true });
-  w.addSpacer(3);
-  text(w, "Open this widget in the Scriptable app and enter your token.", {
-    size: 11,
-    color: C.inkSoft,
-    lines: 4,
-    scale: 1,
-  });
+// ── Freshness stamp ──────────────────────────────────────────
+function freshness(w, generatedAt, extra) {
+  w.addSpacer(7);
+  const line = w.addStack();
+  line.size = new Size(0, 1);
+  line.backgroundColor = C.border;
+  w.addSpacer(6);
+  const t = generatedAt ? new Date(generatedAt) : new Date();
+  const hh = String(t.getHours()).padStart(2, "0");
+  const mm = String(t.getMinutes()).padStart(2, "0");
+  const row = w.addStack();
+  row.centerAlignContent();
+  text(row, `↻ ${hh}:${mm}`, { size: 9, color: C.inkFaint, semibold: true });
+  if (extra) {
+    row.addSpacer();
+    text(row, extra, { size: 9, color: C.inkFaint });
+  }
 }
-function errCard(w, titleText, msg) {
-  header(w, titleText || "NJJ Widgets");
-  text(w, "Can't refresh", { size: 16, color: C.coral, bold: true });
-  w.addSpacer(3);
+
+// ── Divider ──────────────────────────────────────────────────
+function divider(w, pad = 8) {
+  w.addSpacer(pad);
+  const line = w.addStack();
+  line.size = new Size(0, 1);
+  line.backgroundColor = C.border;
+  w.addSpacer(pad);
+}
+
+// ── State cards ──────────────────────────────────────────────
+function setupNeeded(w, titleText, accent) {
+  header(w, titleText || "NJJ Widgets", accent);
+  text(w, "Tap to set up", { size: 18, color: C.ink, rounded: true });
+  w.addSpacer(4);
+  text(w, "Open this widget in the Scriptable app and paste your token.", { size: 11, color: C.inkSoft, lines: 4, scale: 1 });
+}
+function errCard(w, titleText, msg, accent) {
+  header(w, titleText || "NJJ Widgets", accent || C.coral);
+  text(w, "Can't refresh", { size: 18, color: C.coral, rounded: true });
+  w.addSpacer(4);
   text(w, String(msg || "Unknown error"), { size: 10, color: C.inkSoft, lines: 4, scale: 1 });
 }
 
@@ -250,19 +471,18 @@ function finish(w, fam) {
   Script.complete();
 }
 async function run(opts) {
-  const fam = (typeof config !== "undefined" && config.widgetFamily) || "medium";
+  const fam = family();
+  const theme = THEMES[opts.theme] || THEMES.overview;
   const w = new ListWidget();
-  styleBg(w);
+  styleBg(w, theme);
   let cfg = getConfig();
   if (!cfg) {
     if (typeof config !== "undefined" && !config.runsInWidget) {
       const okk = await promptSetup();
-      if (okk) {
-        cfg = getConfig();
-      }
+      if (okk) cfg = getConfig();
     }
     if (!cfg) {
-      setupNeeded(w, opts.title);
+      setupNeeded(w, opts.title, theme.accent);
       return finish(w, fam);
     }
   }
@@ -270,14 +490,14 @@ async function run(opts) {
   try {
     const j = await api(cfg, opts.endpoint, unit, period);
     if (!j || j.ok === false) {
-      errCard(w, opts.title, j && j.error ? j.error.message : "Request failed");
+      errCard(w, opts.title, j && j.error ? j.error.message : "Request failed", theme.accent);
     } else {
-      opts.render(w, j.data, j.meta, { fam, unit, period, appBase: cfg.appBase });
+      opts.render(w, j.data, j.meta, { fam, unit, period, appBase: cfg.appBase, theme, accent: theme.accent });
       if (j.data && j.data.deep_link) w.url = cfg.appBase + j.data.deep_link;
       freshness(w, j.meta && j.meta.generated_at, j.meta && j.meta.period_label);
     }
   } catch (e) {
-    errCard(w, opts.title, e && e.message ? e.message : String(e));
+    errCard(w, opts.title, e && e.message ? e.message : String(e), theme.accent);
   }
   w.refreshAfterDate = new Date(Date.now() + 20 * 60 * 1000);
   finish(w, fam);
@@ -285,28 +505,36 @@ async function run(opts) {
 
 module.exports = {
   C,
+  THEMES,
   getConfig,
   setConfig,
   promptSetup,
   api,
   parseParams,
+  family,
   run,
   // formatting
   val,
   fmtPHP,
   fmtPHPfull,
   fmtNum,
-  fmtPct,
+  pctText,
   trendColor,
-  // layout
-  styleBg,
+  clampPct,
+  // layout + charts
   text,
+  styleBg,
   header,
-  metricBlock,
-  miniMetric,
+  hero,
+  deltaChip,
   kpi,
+  progressBar,
+  progressRow,
+  ring,
+  areaChart,
+  barChart,
+  divider,
   freshness,
-  sparkline,
   setupNeeded,
   errCard,
 };
