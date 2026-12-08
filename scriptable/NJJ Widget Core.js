@@ -51,7 +51,7 @@ async function promptSetup() {
   const a = new Alert();
   a.title = "NJJ Widgets setup";
   a.message = "Paste the API base URL and widget token from the OS → Settings → iPhone widgets page.";
-  a.addTextField("API base URL", (existing && existing.base) || "https://notjustos.netlify.app/api/widgets/v1");
+  a.addTextField("API base URL", (existing && existing.base) || "https://njj-os.netlify.app/api/widgets/v1");
   a.addSecureTextField("Widget token", "");
   a.addAction("Save");
   a.addCancelAction("Cancel");

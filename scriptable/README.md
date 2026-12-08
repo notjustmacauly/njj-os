@@ -62,10 +62,16 @@ Known limitations surfaced in each response's `meta.notes`:
    - Confirm `SUPABASE_SERVICE_ROLE_KEY` is also set (used to resolve the token).
 3. **Deploy** (push to `main`).
 4. **Smoke test** — generate a token (step 2) and open, in a browser:
-   `https://notjustos.netlify.app/api/widgets/v1/overview?unit=company&token=PASTE`
+   `https://njj-os.netlify.app/api/widgets/v1/overview?unit=company&token=PASTE`
    A `200` with `"ok": true` means the JWT mint works. A `401` from the DB layer
    means the project no longer accepts legacy HS256 JWTs — tell me and I'll
    switch the mint to the project's asymmetric signing key.
+
+> The live app is **`njj-os.netlify.app`** (not `notjustos.netlify.app`, which
+> is a stale legacy deploy). To change the stored base URL or token on the phone
+> later, run this once in a scratch Scriptable script:
+> `Keychain.set("njj_widget_base", "https://njj-os.netlify.app/api/widgets/v1")`
+> (and `Keychain.set("njj_widget_token", "njw_…")` for the token).
 
 ## 2. Issue your widget token
 
