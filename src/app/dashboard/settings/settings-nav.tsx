@@ -18,6 +18,7 @@ const ITEMS: Item[] = [
   { href: "/dashboard/settings/team", match: "/dashboard/settings/team", label: "Team", roles: ["partner", "manager"] },
   { href: "/dashboard/settings/activity", match: "/dashboard/settings/activity", label: "Activity Log", roles: ["owner"] },
   { href: "/dashboard/settings/telegram", match: "/dashboard/settings/telegram", label: "Expense bot", roles: ["owner"] },
+  { href: "/dashboard/settings/widgets", match: "/dashboard/settings/widgets", label: "iPhone widgets", roles: ["owner", "partner"] },
 ];
 
 export function SettingsSubNav({ role }: { role: Role }) {
