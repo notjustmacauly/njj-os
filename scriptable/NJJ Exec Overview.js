@@ -49,32 +49,34 @@ Core.run({
     const top = w.addStack();
     const left = top.addStack();
     left.layoutVertically();
-    Core.hero(left, "Net profit · MTD", Core.fmtPHPfull(net), { color: netColor, size: 34, sub: marginTxt });
-    left.addSpacer(6);
+    Core.hero(left, "Net profit · MTD", Core.fmtPHPfull(net), { color: netColor, size: 36, sub: marginTxt });
+    left.addSpacer(7);
     Core.deltaChip(left.addStack(), d.growth.net_pct, { label: `vs ${d.growth.basis}` });
     top.addSpacer();
-    const rimg = top.addImage(Core.ring(marginV == null ? 0 : marginV, { size: 96, fill: A, center: marginV == null ? "—" : `${Math.round(marginV)}%`, sub: "margin" }));
-    rimg.imageSize = new Size(96, 96);
+    const rimg = top.addImage(Core.ring(marginV == null ? 0 : marginV, { size: 110, lw: 15, fill: A, center: marginV == null ? "—" : `${Math.round(marginV)}%`, sub: "margin" }));
+    rimg.imageSize = new Size(110, 110);
 
     if (Array.isArray(d.trend) && d.trend.length > 1) {
-      Core.divider(w, 11);
+      w.addSpacer(); // flexible — distributes space so there's no mid-widget void
       const cap = w.addStack();
       cap.centerAlignContent();
-      Core.text(cap, "REVENUE — LAST 6 MONTHS", { size: 9, color: Core.C.inkFaint, semibold: true });
+      Core.text(cap, "REVENUE — LAST 6 MONTHS", { size: 12, color: Core.C.inkFaint, semibold: true });
       cap.addSpacer();
-      Core.text(cap, Core.fmtPHP({ value: d.trend[d.trend.length - 1].revenue }), { size: 11, color: Core.C.berry, bold: true });
-      w.addSpacer(5);
-      const img = w.addImage(Core.areaChart(d.trend.map((t) => t.revenue), 320, 74, Core.C.berry));
+      Core.text(cap, Core.fmtPHP({ value: d.trend[d.trend.length - 1].revenue }), { size: 15, color: Core.C.berry, bold: true });
+      w.addSpacer(7);
+      const img = w.addImage(Core.areaChart(d.trend.map((t) => t.revenue), 320, 108, Core.C.berry));
       img.resizable = true;
-      img.imageSize = new Size(320, 74);
+      img.imageSize = new Size(320, 108);
+      w.addSpacer(3);
       const labels = w.addStack();
       for (let k = 0; k < d.trend.length; k++) {
-        Core.text(labels, mon(d.trend[k].month), { size: 8, color: Core.C.inkFaint });
+        Core.text(labels, mon(d.trend[k].month), { size: 11, color: Core.C.inkFaint });
         if (k < d.trend.length - 1) labels.addSpacer();
       }
     }
 
-    Core.divider(w, 10);
+    w.addSpacer(); // flexible — balances the chart spacer, pins KPIs to the lower third
+    Core.divider(w, 9);
     const row = w.addStack();
     Core.kpi(row, "Revenue", Core.fmtPHP(d.revenue), { color: Core.C.berry, growth: d.growth.revenue_pct });
     row.addSpacer();
@@ -89,9 +91,9 @@ function bar(stack, label, value, raw, color, growth) {
   const Core = importModule("NJJ Widget Core");
   const s = stack.addStack();
   s.layoutVertically();
-  Core.text(s, label.toUpperCase(), { size: 9, color: Core.C.inkFaint, semibold: true });
+  Core.text(s, label.toUpperCase(), { size: 11, color: Core.C.inkFaint, semibold: true });
   s.addSpacer(2);
-  Core.text(s, value, { size: 18, color, rounded: true, scale: 0.5 });
+  Core.text(s, value, { size: 20, color, rounded: true, scale: 0.5 });
   s.addSpacer(4);
   Core.deltaChip(s.addStack(), growth);
 }

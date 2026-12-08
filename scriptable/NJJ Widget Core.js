@@ -195,29 +195,29 @@ function header(w, titleText, accent, rightText) {
   dot.backgroundColor = accent || C.berry;
   dot.cornerRadius = 4.5;
   row.addSpacer(7);
-  text(row, titleText.toUpperCase(), { size: 10.5, color: accent || C.berry, bold: true });
+  text(row, titleText.toUpperCase(), { size: 12, color: accent || C.berry, bold: true });
   row.addSpacer();
   if (rightText) {
     const pill = row.addStack();
-    pill.setPadding(2, 7, 2, 7);
+    pill.setPadding(3, 8, 3, 8);
     pill.backgroundColor = C.ink05;
-    pill.cornerRadius = 7;
-    text(pill, rightText, { size: 9.5, color: C.inkSoft, semibold: true });
+    pill.cornerRadius = 8;
+    text(pill, rightText, { size: 11, color: C.inkSoft, semibold: true });
   }
-  w.addSpacer(9);
+  w.addSpacer(10);
   return row;
 }
 
 // ── Hero number + label ──────────────────────────────────────
-function hero(stack, label, value, { color = C.ink, size = 34, sub, subColor } = {}) {
+function hero(stack, label, value, { color = C.ink, size = 36, sub, subColor } = {}) {
   const s = stack.addStack();
   s.layoutVertically();
-  if (label) text(s, label.toUpperCase(), { size: 9.5, color: C.inkFaint, semibold: true });
+  if (label) text(s, label.toUpperCase(), { size: 11.5, color: C.inkFaint, semibold: true });
   s.addSpacer(2);
   text(s, value, { size, color, rounded: true, scale: 0.5 });
   if (sub != null) {
-    s.addSpacer(1);
-    text(s, sub, { size: 10.5, color: subColor || C.inkSoft, semibold: true });
+    s.addSpacer(2);
+    text(s, sub, { size: 13, color: subColor || C.inkSoft, semibold: true });
   }
   return s;
 }
@@ -233,19 +233,19 @@ function deltaChip(stack, pct, { label } = {}) {
   chip.backgroundColor = new Color(col.hex, 0.13);
   chip.cornerRadius = 8;
   const arrow = pct == null ? "•" : up ? "▲" : down ? "▼" : "•";
-  text(chip, `${arrow} ${pctText(pct)}`, { size: 10.5, color: col, bold: true });
+  text(chip, `${arrow} ${pctText(pct)}`, { size: 12, color: col, bold: true });
   if (label) {
     chip.addSpacer(4);
-    text(chip, label, { size: 9, color: C.inkFaint });
+    text(chip, label, { size: 10.5, color: C.inkFaint });
   }
   return chip;
 }
 
 // ── Labelled KPI (compact, optional growth) ──────────────────
-function kpi(stack, label, value, { color = C.ink, size = 17, growth = undefined } = {}) {
+function kpi(stack, label, value, { color = C.ink, size = 20, growth = undefined } = {}) {
   const s = stack.addStack();
   s.layoutVertically();
-  text(s, label.toUpperCase(), { size: 9, color: C.inkFaint, semibold: true });
+  text(s, label.toUpperCase(), { size: 11, color: C.inkFaint, semibold: true });
   s.addSpacer(2);
   text(s, value, { size, color, rounded: true, scale: 0.5 });
   if (growth !== undefined) {
@@ -280,11 +280,11 @@ function progressRow(stack, label, value, pct, { color = C.berry, w = 120 } = {}
   s.layoutVertically();
   const top = s.addStack();
   top.centerAlignContent();
-  text(top, label, { size: 11, color: C.ink, semibold: true });
+  text(top, label, { size: 13, color: C.ink, semibold: true });
   top.addSpacer();
-  text(top, value, { size: 11, color: C.inkSoft, semibold: true });
-  s.addSpacer(4);
-  progressBar(s, pct, { color, w });
+  text(top, value, { size: 13, color: C.inkSoft, semibold: true });
+  s.addSpacer(5);
+  progressBar(s, pct, { color, w, h: 9 });
   return s;
 }
 
@@ -431,10 +431,10 @@ function freshness(w, generatedAt, extra) {
   const mm = String(t.getMinutes()).padStart(2, "0");
   const row = w.addStack();
   row.centerAlignContent();
-  text(row, `↻ ${hh}:${mm}`, { size: 9, color: C.inkFaint, semibold: true });
+  text(row, `↻ ${hh}:${mm}`, { size: 10.5, color: C.inkFaint, semibold: true });
   if (extra) {
     row.addSpacer();
-    text(row, extra, { size: 9, color: C.inkFaint });
+    text(row, extra, { size: 10.5, color: C.inkFaint });
   }
 }
 
