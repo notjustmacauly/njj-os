@@ -33,8 +33,12 @@ function todayIso(): string {
 export function payableInline(o: PayableOrder): boolean {
   if (o.payment_status === "Paid" || o.payment_status === "Cancelled") return false;
   if (o.channel !== "B2B") return true;
-  // B2B only when the partner pays on delivery AND it's delivered (receivable exists).
-  return !!o.partner?.pays_on_delivery && o.fulfillment_status === "Delivered";
+  // B2B only when the partner pays on delivery AND it's delivered or received
+  // (a receivable exists by then — "Received" is the partner-confirmed delivery).
+  return (
+    !!o.partner?.pays_on_delivery &&
+    (o.fulfillment_status === "Delivered" || o.fulfillment_status === "Received")
+  );
 }
 
 /** Bulk is limited to non-B2B (event/retail day cleanup) for safety. */
