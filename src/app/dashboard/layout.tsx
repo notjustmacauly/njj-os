@@ -28,8 +28,10 @@ export default async function DashboardLayout({
 
   // Daily briefing — read-only check (never writes, so route prefetch is safe).
   // The client records "seen today" once it actually displays the pop-up.
+  // Skipped for phone-login shop-floor staff (production) — they get a
+  // stripped-down shell with no briefing.
   let briefing: Briefing | null = null;
-  if (role) {
+  if (role && role !== "production") {
     const { data: b } = await supabase.rpc("get_daily_briefing", { p_force: false });
     briefing = (b as unknown as Briefing | null) ?? null;
   }

@@ -17,6 +17,8 @@ export default async function SettingsPage() {
   // Per matrix: catalog view is all-roles, so everyone with a role can hit
   // /dashboard/settings and land on /dashboard/settings/catalog.
   if (!role) redirect("/dashboard");
+  // Phone-login shop-floor staff have no settings — send them to their profile.
+  if (role === "production") redirect("/dashboard/profile");
 
   redirect("/dashboard/settings/catalog?tab=skus");
 }
