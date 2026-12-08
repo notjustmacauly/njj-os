@@ -410,7 +410,10 @@ export type Database = {
           paid_date: string | null
           partner_id: string
           payment_terms: string | null
+          period_end: string | null
+          period_start: string | null
           public_token: string
+          source: string
           status: Database["public"]["Enums"]["bill_status"]
           subtotal: number
           total: number
@@ -439,7 +442,10 @@ export type Database = {
           paid_date?: string | null
           partner_id: string
           payment_terms?: string | null
+          period_end?: string | null
+          period_start?: string | null
           public_token?: string
+          source?: string
           status?: Database["public"]["Enums"]["bill_status"]
           subtotal?: number
           total?: number
@@ -468,7 +474,10 @@ export type Database = {
           paid_date?: string | null
           partner_id?: string
           payment_terms?: string | null
+          period_end?: string | null
+          period_start?: string | null
           public_token?: string
+          source?: string
           status?: Database["public"]["Enums"]["bill_status"]
           subtotal?: number
           total?: number
@@ -5398,6 +5407,10 @@ export type Database = {
         Args: { p_closing_cash: number; p_reason?: string; p_shift_id: string }
         Returns: Json
       }
+      generate_period_bills: {
+        Args: { p_bill_date?: string; p_commit?: boolean }
+        Returns: Json
+      }
       get_attendance_days: {
         Args: { p_end: string; p_start: string; p_user_id: string }
         Returns: {
@@ -5411,6 +5424,7 @@ export type Database = {
       get_delivery_receipt: { Args: { p_token: string }; Returns: Json }
       get_notification_secrets: { Args: never; Returns: Json }
       get_payslip: { Args: { p_token: string }; Returns: Json }
+      get_statement_of_account: { Args: { p_partner_id: string }; Returns: Json }
       haversine_m: {
         Args: { lat1: number; lat2: number; lng1: number; lng2: number }
         Returns: number

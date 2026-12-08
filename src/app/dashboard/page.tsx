@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { formatPHP } from "@/lib/utils";
 import { KpiCard } from "@/components/ui/kpi-card";
@@ -27,6 +28,9 @@ export default async function DashboardPage() {
     ? await supabase.from("user_roles").select("role").eq("user_id", user.id).single()
     : { data: null };
   const role = (roleRow?.role as Role | null) ?? null;
+  // Phone-login shop-floor staff don't get the office dashboard — their home
+  // is Time-in. (They can't reach anything else; this keeps the URL clean too.)
+  if (role === "production") redirect("/dashboard/attendance");
   // Marketing is a restricted role — they get My Day only, no operational KPIs.
   const isMarketing = role === "marketing";
   const canSeeFinancials = hasRole(role, OWNER_PARTNER);

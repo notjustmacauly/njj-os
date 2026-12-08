@@ -7,8 +7,10 @@ import { Menu, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Role } from "@/lib/roles";
 import { Sidebar } from "./sidebar";
+import { FloorSidebar } from "./floor-sidebar";
 import { WebsiteSidebar } from "./website/website-sidebar";
 import { GamesSidebar } from "./games/games-sidebar";
+import { STAFF_EMAIL_DOMAIN, formatPhone } from "@/lib/staff-phone";
 import { NotificationsBell } from "./notifications-bell";
 import { RegisterSW } from "./register-sw";
 import { VersionWatcher } from "./version-watcher";
@@ -72,19 +74,24 @@ export function AppShell({
     return () => window.removeEventListener("keydown", onKey);
   }, [navOpen]);
 
-  const displayName = displayNameFromEmail(email);
+  // Phone-login accounts have a synthetic email; show the pretty phone instead.
+  const displayName = email.endsWith("@" + STAFF_EMAIL_DOMAIN)
+    ? formatPhone(email.split("@")[0])
+    : displayNameFromEmail(email);
   // The Website studio is its own workspace: it swaps the whole OS sidebar
   // for its own, with a "Back to Operations" exit.
   const websiteMode = pathname === "/dashboard/website" || pathname.startsWith("/dashboard/website/");
   // Game Day is its own workspace too (no OS sidebar).
   const gamesMode = pathname === "/dashboard/games" || pathname.startsWith("/dashboard/games/");
+  // Shop-floor (production) gets the stripped FloorSidebar, no briefing.
+  const floorMode = role === "production";
   const darkMode = websiteMode || gamesMode;
 
   return (
     <div className="min-h-dvh flex flex-col lg:flex-row bg-cream">
       <RegisterSW />
       <VersionWatcher />
-      <DailyBriefing initial={briefing} name={displayName} />
+      {floorMode ? null : <DailyBriefing initial={briefing} name={displayName} />}
       {/* Mobile top bar — hamburger + brand + role chip. Hidden on lg+. */}
       <header className="lg:hidden fixed top-0 inset-x-0 h-14 bg-white border-b border-border z-30 flex items-center px-3 gap-2">
         <button
@@ -103,7 +110,7 @@ export function AppShell({
           {websiteMode ? "NotJust Website" : gamesMode ? "Game Day" : "NJJ OS"}
         </Link>
         <div className="ml-auto flex items-center gap-1">
-          <BriefingButton />
+          {floorMode ? null : <BriefingButton />}
           <NotificationsBell role={role} />
           <div className="flex items-center gap-2 px-2 py-1 rounded-md bg-cream">
             <span aria-hidden>🐝</span>
@@ -146,7 +153,9 @@ export function AppShell({
         >
           <X className="w-4 h-4" />
         </button>
-        {websiteMode ? (
+        {floorMode ? (
+          <FloorSidebar role={role} email={email} />
+        ) : websiteMode ? (
           <WebsiteSidebar role={role} email={email} />
         ) : gamesMode ? (
           <GamesSidebar role={role} email={email} />
@@ -158,7 +167,7 @@ export function AppShell({
       <div className="flex-1 min-w-0 flex flex-col">
         {/* Desktop top bar — persistent notifications bell, top-right. */}
         <div className="hidden lg:flex sticky top-0 z-20 items-center justify-end gap-1 px-6 h-12 bg-cream/85 backdrop-blur border-b border-border/60">
-          <BriefingButton />
+          {floorMode ? null : <BriefingButton />}
           <NotificationsBell role={role} />
         </div>
         <main className={cn("w-full mx-auto px-4 pt-20 pb-8 lg:px-6 lg:py-8 lg:pt-8", gamesMode ? "max-w-[1800px]" : "max-w-6xl")}>

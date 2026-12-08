@@ -7,8 +7,7 @@ import { Pencil, Check, Trash2 } from "lucide-react";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useToast } from "@/components/ui/toast";
 import { createClient } from "@/lib/supabase/client";
-
-type Role = "owner" | "partner" | "manager" | "staff" | "marketing";
+import type { Role } from "@/lib/roles";
 
 export function DraftRowActions({
   batchId,
