@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { TRACKER_ROLES, type Role } from "@/lib/roles";
+import { TRACKER_ROLES, FLOOR_ROLES, type Role } from "@/lib/roles";
 import { AttendanceClient, type AttendanceRow, type Member, type HoursRow } from "./attendance-client";
 
 export const dynamic = "force-dynamic";
@@ -18,7 +18,9 @@ export default async function AttendancePage() {
     .eq("user_id", user.id)
     .single();
   const role = roleRow?.role as Role | null;
-  if (!role || !TRACKER_ROLES.includes(role)) redirect("/dashboard");
+  if (!role || !(TRACKER_ROLES.includes(role) || FLOOR_ROLES.includes(role))) {
+    redirect("/dashboard");
+  }
 
   // Owner/partner see everyone; a flagged supervisor (e.g. Chrissia) sees the
   // team; everyone else (incl. other managers/staff/marketing) sees only their

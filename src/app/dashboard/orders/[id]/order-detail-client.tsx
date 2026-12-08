@@ -347,7 +347,10 @@ export function OrderDetailClient({
   const showMarkPaid =
     canManage &&
     order.payment_status !== "Paid" &&
-    (order.channel !== "B2B" || (isCod && order.fulfillment_status === "Delivered"));
+    (order.channel !== "B2B" ||
+      (isCod &&
+        (order.fulfillment_status === "Delivered" ||
+          order.fulfillment_status === "Received")));
 
   return (
     <div className="space-y-6">

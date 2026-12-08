@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { looksLikePhone, phoneToSyntheticEmail } from "@/lib/staff-phone";
 
 export function LoginForm() {
   const router = useRouter();
@@ -30,9 +31,25 @@ export function LoginForm() {
       return;
     }
 
-    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    // Staff with no email sign in by phone number. Map it to the same
+    // synthetic email their account was created with. Office users type their
+    // email as before.
+    const identifier = email.trim();
+    let loginEmail = identifier;
+    if (looksLikePhone(identifier)) {
+      const synthetic = phoneToSyntheticEmail(identifier);
+      if (!synthetic) {
+        setError("Enter a valid email, or a mobile number like 0917 123 4567.");
+        setLoading(false);
+        return;
+      }
+      loginEmail = synthetic;
+    }
+
+    const { error } = await supabase.auth.signInWithPassword({ email: loginEmail, password });
     if (error) {
-      setError(error.message);
+      // Don't leak which half was wrong; keep it friendly for phone users too.
+      setError("That didn't match. Check your number/email and password.");
       setLoading(false);
       return;
     }
@@ -44,17 +61,18 @@ export function LoginForm() {
     <form onSubmit={handleSubmit} className="space-y-4">
       <div>
         <label htmlFor="email" className="block text-sm font-medium text-ink mb-1">
-          Email
+          {mode === "reset" ? "Email" : "Email or phone number"}
         </label>
         <input
           id="email"
-          type="email"
+          type={mode === "reset" ? "email" : "text"}
           required
-          autoComplete="email"
+          autoComplete="username"
+          inputMode={mode === "reset" ? "email" : "text"}
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           className="w-full rounded-md border border-border px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-berry/30 focus:border-berry"
-          placeholder="you@notjust.com"
+          placeholder={mode === "reset" ? "you@notjust.com" : "you@notjust.com or 0917 123 4567"}
         />
       </div>
 
@@ -84,7 +102,8 @@ export function LoginForm() {
         </div>
       ) : (
         <p className="text-xs text-inkSoft">
-          New here or invited? Enter your email and we&rsquo;ll send a link to set your password.{" "}
+          New here or invited? Enter your email and we&rsquo;ll send a link to set your password.
+          Signing in with a <span className="font-medium">phone number</span>? Ask Mac to reset it for you.{" "}
           <button
             type="button"
             onClick={() => { setMode("signin"); setError(null); setInfo(null); }}

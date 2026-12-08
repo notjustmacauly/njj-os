@@ -25,6 +25,9 @@ export default async function HubPage() {
     supabase.from("game_sessions").select("id").eq("status", "open"),
   ]);
   const role = (roleRow?.role as Role | null) ?? null;
+  // Phone-login shop-floor staff never see the directory — straight to their
+  // stripped-down workspace (Time-in is home).
+  if (role === "production") redirect("/dashboard/attendance");
   if (!hasRole(role, TRACKER_ROLES)) redirect("/account");
 
   const first = (member?.display_name ?? user.email?.split("@")[0] ?? "").split(" ")[0];

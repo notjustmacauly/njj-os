@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { TRACKER_ROLES, type Role } from "@/lib/roles";
+import { TRACKER_ROLES, FLOOR_ROLES, type Role } from "@/lib/roles";
 import { formatPHP } from "@/lib/utils";
 import { FileText } from "lucide-react";
 
@@ -21,7 +21,9 @@ export default async function MyPayslipsPage() {
   if (!user) redirect("/login");
   const { data: roleRow } = await supabase.from("user_roles").select("role").eq("user_id", user.id).single();
   const role = (roleRow?.role as Role | null) ?? null;
-  if (!role || !TRACKER_ROLES.includes(role)) redirect("/dashboard");
+  if (!role || !(TRACKER_ROLES.includes(role) || FLOOR_ROLES.includes(role))) {
+    redirect("/dashboard");
+  }
 
   const { data } = await supabase.rpc("my_payslips");
   const slips = (data ?? []) as Slip[];
