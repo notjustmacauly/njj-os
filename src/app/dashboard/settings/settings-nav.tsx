@@ -15,6 +15,10 @@ const ITEMS: Item[] = [
   // Owner gets the full team hub (profiles, pay, payslips); partner/manager
   // keep the lighter access list they had before.
   { href: "/dashboard/team", match: "/dashboard/team", label: "Team", roles: ["owner"] },
+  // Owner's full hub lives at /dashboard/team, but the "Invite member" button
+  // (create a login + role) is on /dashboard/settings/team. Give the owner a
+  // direct tab to it so they aren't stranded without a way to add staff.
+  { href: "/dashboard/settings/team", match: "/dashboard/settings/team", label: "Add member", roles: ["owner"] },
   { href: "/dashboard/settings/team", match: "/dashboard/settings/team", label: "Team", roles: ["partner", "manager"] },
   { href: "/dashboard/settings/activity", match: "/dashboard/settings/activity", label: "Activity Log", roles: ["owner"] },
   { href: "/dashboard/settings/telegram", match: "/dashboard/settings/telegram", label: "Expense bot", roles: ["owner"] },
