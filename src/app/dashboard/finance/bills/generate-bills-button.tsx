@@ -38,55 +38,92 @@ function todayManila(): string {
   }).format(new Date());
 }
 
+function ymd(y: number, m: number, d: number): string {
+  return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+}
+
+// The two semi-monthly windows, matching the DB's own derivation:
+// first half = 29th(prev month) → 12th; second half = 13th → 28th.
+function firstHalf(y: number, m: number) {
+  const pm = m === 1 ? 12 : m - 1;
+  const py = m === 1 ? y - 1 : y;
+  return { start: ymd(py, pm, 29), end: ymd(y, m, 12) };
+}
+function secondHalf(y: number, m: number) {
+  return { start: ymd(y, m, 13), end: ymd(y, m, 28) };
+}
+
+// Default window = the one we're currently in (same day<=20 rule the old
+// single run-date used), so the dialog opens on the familiar period.
+function defaultWindow() {
+  const [y, m, d] = todayManila().split("-").map(Number);
+  return d <= 20 ? firstHalf(y, m) : secondHalf(y, m);
+}
+
 export function GenerateBillsButton() {
   const router = useRouter();
   const toast = useToast();
   const [open, setOpen] = React.useState(false);
-  const [billDate, setBillDate] = React.useState(todayManila());
+  const dw = React.useMemo(defaultWindow, []);
+  const [start, setStart] = React.useState(dw.start);
+  const [end, setEnd] = React.useState(dw.end);
   const [preview, setPreview] = React.useState<GenResult | null>(null);
   const [loading, setLoading] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
 
-  const loadPreview = React.useCallback(async (date: string) => {
-    setLoading(true);
-    setPreview(null);
-    const supabase = createClient();
-    const { data, error } = await supabase.rpc("generate_period_bills", {
-      p_bill_date: date,
-      p_commit: false,
-    });
-    setLoading(false);
-    if (error) {
-      toast.push(error.message || "Couldn't preview the run", "error");
-      return;
-    }
-    setPreview(data as unknown as GenResult);
-  }, [toast]);
+  const [ty, tm] = React.useMemo(() => todayManila().split("-").map(Number), []);
+  const presetA = React.useMemo(() => firstHalf(ty, tm), [ty, tm]);
+  const presetB = React.useMemo(() => secondHalf(ty, tm), [ty, tm]);
+
+  const loadPreview = React.useCallback(
+    async (s: string, e: string) => {
+      if (!s || !e || s > e) {
+        setPreview(null);
+        return;
+      }
+      setLoading(true);
+      setPreview(null);
+      const supabase = createClient();
+      const { data, error } = await supabase.rpc("generate_period_bills", {
+        p_bill_date: todayManila(),
+        p_commit: false,
+        p_period_start: s,
+        p_period_end: e,
+      });
+      setLoading(false);
+      if (error) {
+        toast.push(error.message || "Couldn't preview the run", "error");
+        return;
+      }
+      setPreview(data as unknown as GenResult);
+    },
+    [toast],
+  );
 
   React.useEffect(() => {
-    if (open) loadPreview(billDate);
+    if (open) loadPreview(start, end);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, billDate]);
+  }, [open, start, end]);
 
   const total = preview?.partners.reduce((s, p) => s + Number(p.subtotal), 0) ?? 0;
   const count = preview?.partner_count ?? 0;
+  const invalidRange = !!start && !!end && start > end;
 
   async function commit() {
     setBusy(true);
     const supabase = createClient();
     const { error } = await supabase.rpc("generate_period_bills", {
-      p_bill_date: billDate,
+      p_bill_date: todayManila(),
       p_commit: true,
+      p_period_start: start,
+      p_period_end: end,
     });
     setBusy(false);
     if (error) {
       toast.push(error.message || "Couldn't create drafts", "error");
       return;
     }
-    toast.push(
-      `${count} draft bill${count === 1 ? "" : "s"} created — awaiting your approval`,
-      "success",
-    );
+    toast.push(`${count} draft bill${count === 1 ? "" : "s"} created — awaiting your approval`, "success");
     setOpen(false);
     router.refresh();
   }
@@ -94,7 +131,7 @@ export function GenerateBillsButton() {
   return (
     <>
       <Button size="sm" onClick={() => setOpen(true)}>
-        Generate bills for this period
+        Generate bills
       </Button>
 
       <Modal
@@ -102,14 +139,14 @@ export function GenerateBillsButton() {
         onClose={() => {
           if (!busy) setOpen(false);
         }}
-        title="Generate period bills"
-        description="Drafts one bill per partner for deliveries received in the billing window. Nothing is sent — you approve each draft after."
+        title="Generate bills"
+        description="Pick the delivery window to bill. Drafts one bill per partner for deliveries received in that window. Nothing is sent — you approve each draft after."
         footer={
           <>
             <Button variant="ghost" size="sm" onClick={() => setOpen(false)} disabled={busy}>
               Cancel
             </Button>
-            <Button size="sm" onClick={commit} disabled={busy || loading || count === 0}>
+            <Button size="sm" onClick={commit} disabled={busy || loading || invalidRange || count === 0}>
               {busy
                 ? "Creating…"
                 : count === 0
@@ -120,77 +157,92 @@ export function GenerateBillsButton() {
         }
       >
         <div className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-1">
-              <Label htmlFor="rundate">Run date</Label>
-              <DateInput
-                id="rundate"
-                value={billDate}
-                onChange={(e) => setBillDate(e.target.value)}
-                disabled={busy}
-              />
-              <p className="text-[11px] text-inkSoft">
-                The 15th bills the 29th–12th window; the 30th bills the 13th–28th.
-              </p>
-            </div>
-            {preview ? (
-              <div className="rounded-lg border border-border bg-cream/40 p-3">
-                <div className="text-[10px] uppercase tracking-smallcaps font-semibold text-inkSoft">
-                  Billing window
-                </div>
-                <div className="text-sm font-semibold text-ink mt-0.5">
-                  {formatDate(preview.period_start)} – {formatDate(preview.period_end)}
-                </div>
-                <div className="text-xs text-inkSoft mt-1">
-                  {count} partner{count === 1 ? "" : "s"} ·{" "}
-                  <span className="font-mono tabular-nums">{formatPHP(total)}</span>
-                </div>
-              </div>
-            ) : null}
+          {/* Quick presets for the standard semi-monthly windows. */}
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                setStart(presetA.start);
+                setEnd(presetA.end);
+              }}
+              className="rounded-full border border-border bg-white px-3 py-1 text-xs font-medium text-ink hover:bg-cream"
+            >
+              {formatDate(presetA.start)} – {formatDate(presetA.end)}
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                setStart(presetB.start);
+                setEnd(presetB.end);
+              }}
+              className="rounded-full border border-border bg-white px-3 py-1 text-xs font-medium text-ink hover:bg-cream"
+            >
+              {formatDate(presetB.start)} – {formatDate(presetB.end)}
+            </button>
           </div>
 
-          {loading ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-1">
+              <Label htmlFor="pstart">From (delivered on/after)</Label>
+              <DateInput id="pstart" value={start} onChange={(e) => setStart(e.target.value)} disabled={busy} />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="pend">To (delivered on/before)</Label>
+              <DateInput id="pend" value={end} onChange={(e) => setEnd(e.target.value)} disabled={busy} />
+            </div>
+          </div>
+
+          {invalidRange ? (
+            <p className="text-sm text-coral">The “From” date must be on or before the “To” date.</p>
+          ) : loading ? (
             <p className="text-sm text-inkSoft">Checking what&rsquo;s deliverable in this window…</p>
           ) : preview && count > 0 ? (
-            <div className="rounded-lg border border-border overflow-hidden">
-              <table className="w-full text-sm">
-                <thead className="bg-cream text-inkSoft">
-                  <tr className="text-left">
-                    <th className="px-3 py-2 font-semibold">Partner</th>
-                    <th className="px-3 py-2 font-semibold w-20 text-right">Orders</th>
-                    <th className="px-3 py-2 font-semibold w-28 text-right">Bill total</th>
-                    <th className="px-3 py-2 font-semibold w-28 text-right">Prior due</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {preview.partners.map((p) => (
-                    <tr key={p.partner_id} className="border-t border-border">
-                      <td className="px-3 py-2 text-ink font-medium">{p.partner_name}</td>
-                      <td className="px-3 py-2 text-right tabular-nums">{p.order_count}</td>
-                      <td className="px-3 py-2 text-right font-mono tabular-nums">
-                        {formatPHP(Number(p.subtotal))}
-                      </td>
-                      <td className="px-3 py-2 text-right font-mono tabular-nums">
-                        {Number(p.prior_balance) > 0 ? (
-                          <span className="text-coral">{formatPHP(Number(p.prior_balance))}</span>
-                        ) : (
-                          <span className="text-inkSoft">—</span>
-                        )}
-                      </td>
+            <>
+              <div className="rounded-lg border border-border bg-cream/40 p-3 text-xs text-inkSoft">
+                {count} partner{count === 1 ? "" : "s"} ·{" "}
+                <span className="font-mono tabular-nums">{formatPHP(total)}</span> ·{" "}
+                {formatDate(preview.period_start)} – {formatDate(preview.period_end)}
+              </div>
+              <div className="rounded-lg border border-border overflow-hidden">
+                <table className="w-full text-sm">
+                  <thead className="bg-cream text-inkSoft">
+                    <tr className="text-left">
+                      <th className="px-3 py-2 font-semibold">Partner</th>
+                      <th className="px-3 py-2 font-semibold w-20 text-right">Orders</th>
+                      <th className="px-3 py-2 font-semibold w-28 text-right">Bill total</th>
+                      <th className="px-3 py-2 font-semibold w-28 text-right">Prior due</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {preview.partners.map((p) => (
+                      <tr key={p.partner_id} className="border-t border-border">
+                        <td className="px-3 py-2 text-ink font-medium">{p.partner_name}</td>
+                        <td className="px-3 py-2 text-right tabular-nums">{p.order_count}</td>
+                        <td className="px-3 py-2 text-right font-mono tabular-nums">
+                          {formatPHP(Number(p.subtotal))}
+                        </td>
+                        <td className="px-3 py-2 text-right font-mono tabular-nums">
+                          {Number(p.prior_balance) > 0 ? (
+                            <span className="text-coral">{formatPHP(Number(p.prior_balance))}</span>
+                          ) : (
+                            <span className="text-inkSoft">—</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           ) : preview ? (
-            <p className="text-sm text-inkSoft">
-              No unbilled deliveries fall in this window. Nothing to draft.
-            </p>
+            <p className="text-sm text-inkSoft">No unbilled deliveries fall in this window. Nothing to draft.</p>
           ) : null}
 
           <p className="text-[11px] text-inkSoft">
-            Each draft is Net 15 and lands under &ldquo;Awaiting approval&rdquo; below. Re-running the
-            same window is safe — it won&rsquo;t double-bill orders already on a draft.
+            Each draft is Net 15 (due 15 days from today) and lands under &ldquo;Awaiting approval&rdquo; below.
+            Re-running the same window is safe — it won&rsquo;t double-bill orders already on a draft.
           </p>
         </div>
       </Modal>

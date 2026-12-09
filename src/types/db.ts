@@ -5414,7 +5414,12 @@ export type Database = {
         Returns: Json
       }
       generate_period_bills: {
-        Args: { p_bill_date?: string; p_commit?: boolean }
+        Args: {
+          p_bill_date?: string
+          p_commit?: boolean
+          p_period_start?: string
+          p_period_end?: string
+        }
         Returns: Json
       }
       get_attendance_days: {
