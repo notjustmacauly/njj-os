@@ -73,22 +73,62 @@ export default async function PaymentDetailPage({
     : "/dashboard/finance/payments";
 
   // Pull the payee's saved bank/account details so the approver can see where
-  // to actually send the money. Matched on the payee name (normalized).
+  // to actually send the money. The payee field is free text and often carries
+  // a qualifier like "Alex Unabia (Shuttlecocks)", so an exact name match alone
+  // misses the directory entry. We try the full text first, then the name with
+  // any trailing "(...)" stripped, and prefer the exact hit.
   let payeeAccount: {
+    id: string | null;
+    name: string;
     bank_name: string | null;
     account_number: string | null;
     account_name: string | null;
     contact_number: string | null;
+    notes: string | null;
   } | null = null;
   if (payment.payee && payment.type !== "transfer") {
-    const { data: pd } = await supabase
+    const raw = payment.payee.trim().toLowerCase();
+    const stripped = raw.replace(/\s*\([^)]*\)\s*$/, "").trim();
+    const keys = Array.from(new Set([raw, stripped].filter(Boolean)));
+    const { data: pds } = await supabase
       .from("payees")
-      .select("bank_name, account_number, account_name, contact_number")
-      .eq("normalized_name", payment.payee.trim().toLowerCase())
-      .is("deleted_at", null)
-      .limit(1)
-      .maybeSingle();
-    payeeAccount = pd ?? null;
+      .select("id, name, normalized_name, bank_name, account_number, account_name, contact_number, notes")
+      .in("normalized_name", keys)
+      .is("deleted_at", null);
+    const rows = (pds ?? []) as Array<{
+      id: string;
+      name: string;
+      normalized_name: string;
+      bank_name: string | null;
+      account_number: string | null;
+      account_name: string | null;
+      contact_number: string | null;
+      notes: string | null;
+    }>;
+    const pick =
+      rows.find((r) => r.normalized_name === raw) ??
+      rows.find((r) => r.normalized_name === stripped) ??
+      null;
+    payeeAccount = pick
+      ? {
+          id: pick.id,
+          name: pick.name,
+          bank_name: pick.bank_name,
+          account_number: pick.account_number,
+          account_name: pick.account_name,
+          contact_number: pick.contact_number,
+          notes: pick.notes,
+        }
+      : {
+          // No directory entry yet — let the approver add one inline.
+          id: null,
+          name: payment.payee.trim(),
+          bank_name: null,
+          account_number: null,
+          account_name: null,
+          contact_number: null,
+          notes: null,
+        };
   }
 
   // For reimbursements, also fetch the auto-created expense (when payment is paid).

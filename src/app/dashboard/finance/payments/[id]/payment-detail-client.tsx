@@ -45,6 +45,16 @@ export type PaymentDetail = {
   notes: string | null;
 };
 
+export type PayeeAccount = {
+  id: string | null;
+  name: string;
+  bank_name: string | null;
+  account_number: string | null;
+  account_name: string | null;
+  contact_number: string | null;
+  notes: string | null;
+};
+
 export type LedgerLink = {
   id: string;
   occurred_at: string;
@@ -103,13 +113,9 @@ export function PaymentDetailClient({
   allowedAccounts: Array<{ code: string; name: string }>;
   ledgerEntries: LedgerLink[];
   linkedExpense: { id: string; external_id: string | null; category: string } | null;
-  payeeAccount: {
-    bank_name: string | null;
-    account_number: string | null;
-    account_name: string | null;
-    contact_number: string | null;
-  } | null;
+  payeeAccount: PayeeAccount | null;
 }) {
+  const canEditPayees = role === "owner" || role === "partner" || role === "manager";
   const router = useRouter();
   const toast = useToast();
 
@@ -356,31 +362,8 @@ export function PaymentDetailClient({
             />
           ) : null}
           {!isTransfer && payment.payee ? <Row label="Payee" value={payment.payee} /> : null}
-          {!isTransfer && payeeAccount &&
-          (payeeAccount.bank_name ||
-            payeeAccount.account_number ||
-            payeeAccount.account_name ||
-            payeeAccount.contact_number) ? (
-            <div className="rounded-lg border border-border bg-cream/40 p-3 space-y-1.5">
-              <div className="text-[11px] uppercase tracking-smallcaps font-semibold text-inkSoft">
-                Where to pay
-              </div>
-              {payeeAccount.bank_name ? (
-                <Row label="Bank" value={payeeAccount.bank_name} />
-              ) : null}
-              {payeeAccount.account_name ? (
-                <Row label="Account name" value={payeeAccount.account_name} />
-              ) : null}
-              {payeeAccount.account_number ? (
-                <Row
-                  label="Account no."
-                  value={<span className="font-mono">{payeeAccount.account_number}</span>}
-                />
-              ) : null}
-              {payeeAccount.contact_number ? (
-                <Row label="Contact" value={payeeAccount.contact_number} />
-              ) : null}
-            </div>
+          {!isTransfer && payeeAccount ? (
+            <WhereToPay initial={payeeAccount} canEdit={canEditPayees} />
           ) : null}
           {payment.category ? <Row label="Category" value={payment.category} /> : null}
           {payment.purchase_date ? (
@@ -775,6 +758,154 @@ export function PaymentDetailClient({
               {cancelError}
             </p>
           ) : null}
+        </div>
+      </Modal>
+    </div>
+  );
+}
+
+// "Where to pay" — shows the payee's saved bank/e-wallet details, and (for
+// owner/partner/manager) lets them be added or edited inline, right where the
+// payment is approved/paid. Saved to the shared payee directory via save_payee,
+// so the details are reused on every future payment, expense, and release.
+// Edits target the matched payee (by id) so a qualifier in the payment's payee
+// text (e.g. "Alex Unabia (Shuttlecocks)") never fragments the directory.
+function WhereToPay({ initial, canEdit }: { initial: PayeeAccount; canEdit: boolean }) {
+  const router = useRouter();
+  const toast = useToast();
+  const [open, setOpen] = React.useState(false);
+  const [saving, setSaving] = React.useState(false);
+  const [bank, setBank] = React.useState(initial.bank_name ?? "");
+  const [acctName, setAcctName] = React.useState(initial.account_name ?? "");
+  const [acctNo, setAcctNo] = React.useState(initial.account_number ?? "");
+  const [contact, setContact] = React.useState(initial.contact_number ?? "");
+
+  const hasDetails = !!(
+    initial.bank_name ||
+    initial.account_number ||
+    initial.account_name ||
+    initial.contact_number
+  );
+
+  // Nothing to show and nobody allowed to add — render nothing.
+  if (!hasDetails && !canEdit) return null;
+
+  async function save() {
+    if (saving) return;
+    setSaving(true);
+    const supabase = createClient();
+    // save_payee replaces every field each call, so we send all of them (and
+    // carry notes through untouched). p_id updates the matched row in place;
+    // when there's no directory entry yet, p_name creates one.
+    const { error } = await supabase.rpc("save_payee", {
+      p_id: initial.id ?? undefined,
+      p_name: initial.name,
+      p_bank_name: bank.trim() || undefined,
+      p_account_name: acctName.trim() || undefined,
+      p_account_number: acctNo.trim() || undefined,
+      p_contact_number: contact.trim() || undefined,
+      p_notes: initial.notes ?? undefined,
+    });
+    setSaving(false);
+    if (error) {
+      toast.push(error.message, "error");
+      return;
+    }
+    toast.push("Pay details saved", "success");
+    setOpen(false);
+    router.refresh();
+  }
+
+  return (
+    <div className="rounded-lg border border-border bg-cream/40 p-3 space-y-1.5">
+      <div className="flex items-center justify-between">
+        <div className="text-[11px] uppercase tracking-smallcaps font-semibold text-inkSoft">
+          Where to pay
+        </div>
+        {canEdit ? (
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            className="text-[11px] font-semibold text-berry hover:underline"
+          >
+            {hasDetails ? "Edit" : "Add details"}
+          </button>
+        ) : null}
+      </div>
+
+      {hasDetails ? (
+        <>
+          {initial.bank_name ? <Row label="Bank / e-wallet" value={initial.bank_name} /> : null}
+          {initial.account_name ? <Row label="Account name" value={initial.account_name} /> : null}
+          {initial.account_number ? (
+            <Row label="Account no." value={<span className="font-mono">{initial.account_number}</span>} />
+          ) : null}
+          {initial.contact_number ? <Row label="Contact" value={initial.contact_number} /> : null}
+        </>
+      ) : (
+        <p className="text-xs text-inkSoft">
+          No saved pay details yet — add them so you can pay right away.
+        </p>
+      )}
+
+      <Modal
+        open={open}
+        onClose={() => {
+          if (!saving) setOpen(false);
+        }}
+        title={`Pay details — ${initial.name}`}
+        description="Saved to the payee directory and reused on every future payment, expense, and release."
+        size="sm"
+        footer={
+          <>
+            <Button variant="ghost" size="sm" onClick={() => setOpen(false)} disabled={saving}>
+              Cancel
+            </Button>
+            <Button size="sm" onClick={save} disabled={saving}>
+              {saving ? "Saving…" : "Save"}
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-3">
+          <div className="space-y-1">
+            <Label htmlFor="wtp-bank">Bank / e-wallet</Label>
+            <Input
+              id="wtp-bank"
+              value={bank}
+              onChange={(e) => setBank(e.target.value)}
+              placeholder="e.g. GCash, BPI, Maya"
+              disabled={saving}
+            />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="wtp-acct-name">Account name</Label>
+            <Input
+              id="wtp-acct-name"
+              value={acctName}
+              onChange={(e) => setAcctName(e.target.value)}
+              disabled={saving}
+            />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="wtp-acct-no">Account / mobile number</Label>
+            <Input
+              id="wtp-acct-no"
+              value={acctNo}
+              onChange={(e) => setAcctNo(e.target.value)}
+              placeholder="e.g. 09XX XXX XXXX"
+              disabled={saving}
+            />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="wtp-contact">Contact number</Label>
+            <Input
+              id="wtp-contact"
+              value={contact}
+              onChange={(e) => setContact(e.target.value)}
+              disabled={saving}
+            />
+          </div>
         </div>
       </Modal>
     </div>
