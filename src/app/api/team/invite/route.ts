@@ -1,8 +1,8 @@
-import { randomBytes } from "crypto";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { normalizePhone, phoneToSyntheticEmail } from "@/lib/staff-phone";
+import { tempPasswordFromName } from "@/lib/temp-password";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -65,7 +65,7 @@ export async function POST(req: Request) {
     );
   }
 
-  const tempPassword = "NJJ-" + randomBytes(9).toString("base64url").replace(/[-_]/g, "").slice(0, 10);
+  const tempPassword = tempPasswordFromName(displayName);
 
   const { data: created, error: createErr } = await admin.auth.admin.createUser({
     email: loginEmail,

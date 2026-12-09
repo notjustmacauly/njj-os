@@ -1,7 +1,7 @@
-import { randomBytes } from "crypto";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { tempPasswordFromName } from "@/lib/temp-password";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -41,8 +41,14 @@ export async function POST(req: Request) {
   const { data: u } = await admin.auth.admin.getUserById(targetId);
   const email = u?.user?.email ?? null;
 
-  // Readable temp password: letters + digits, ~14 chars, prefixed for clarity.
-  const tempPassword = "NJJ-" + randomBytes(9).toString("base64url").replace(/[-_]/g, "").slice(0, 10);
+  // Simple, readable temp password: first name + "1" (e.g. "Lynjee1"). The
+  // member changes it after first login.
+  const { data: tm } = await admin
+    .from("team_members")
+    .select("display_name")
+    .eq("user_id", targetId)
+    .single();
+  const tempPassword = tempPasswordFromName(tm?.display_name ?? null);
 
   const { error } = await admin.auth.admin.updateUserById(targetId, {
     password: tempPassword,
