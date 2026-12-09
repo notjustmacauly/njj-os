@@ -18,13 +18,23 @@ export default async function TeamPage() {
   const { data: members } = await supabase
     .from("team_members")
     .select(
-      "user_id, display_name, title, phone, photo_url, hire_date, status, notes, bank_name, account_number, account_name, payslip_email, sss_no, philhealth_no, tin_no, pagibig_no, pay_type, pay_rate, unpaid_break_min, hide_expense_amounts, attendance_supervisor",
+      "user_id, display_name, title, phone, photo_url, hire_date, status, notes, bank_name, account_number, account_name, payslip_email, sss_no, philhealth_no, tin_no, pagibig_no, pay_type, pay_rate, unpaid_break_min, hide_expense_amounts, attendance_supervisor, payroll_person_id",
     )
     .is("deleted_at", null)
     .order("display_name");
 
-  type Row = Omit<Profile, "email" | "role" | "payslips" | "hours" | "incidents">;
+  type Row = Omit<Profile, "email" | "role" | "payslips" | "hours" | "incidents" | "advances"> & {
+    payroll_person_id: string | null;
+  };
   const rows = (members ?? []) as unknown as Row[];
+
+  // Logins that have been linked to a pre-existing off-system payroll person
+  // (promoted paper staff). Their payslips / advances / incidents live under
+  // that person and are merged into the login below; the standalone off-system
+  // row is hidden so each person shows once.
+  const linkedPersonIds = new Set(
+    rows.map((r) => r.payroll_person_id).filter((v): v is string => !!v),
+  );
 
   // Roles as a separate query — team_members has no direct FK to user_roles,
   // so an embed is brittle. Map by user_id instead.
@@ -127,7 +137,9 @@ export default async function TeamPage() {
     list.push({ id: a.id, principal: Number(a.principal), balance: Number(a.balance), installment: Number(a.installment), advance_date: a.advance_date, status: a.status });
     advByPerson.set(a.person_id, list);
   }
-  const offPeople: OffPerson[] = ((peopleRows ?? []) as unknown as Array<Omit<OffPerson, "payslips" | "incidents" | "advances">>).map((m) => ({
+  const offPeople: OffPerson[] = ((peopleRows ?? []) as unknown as Array<Omit<OffPerson, "payslips" | "incidents" | "advances">>)
+    .filter((m) => !linkedPersonIds.has(m.id))
+    .map((m) => ({
     ...m,
     payslips: (slipsByPerson.get(m.id) ?? []).sort((a, b) => (a.pay_date < b.pay_date ? 1 : -1)),
     incidents: incByPerson.get(m.id) ?? [],
@@ -135,7 +147,17 @@ export default async function TeamPage() {
   }));
 
   const profiles: Profile[] = rows.map((m) => {
-    const slips = (slipsByUser.get(m.user_id) ?? []).sort((a, b) => (a.pay_date < b.pay_date ? 1 : -1));
+    // A promoted login carries its linked off-system person's history too.
+    const linkedId = m.payroll_person_id;
+    const slips = [
+      ...(slipsByUser.get(m.user_id) ?? []),
+      ...(linkedId ? (slipsByPerson.get(linkedId) ?? []) : []),
+    ].sort((a, b) => (a.pay_date < b.pay_date ? 1 : -1));
+    const incidents = [
+      ...(incByUser.get(m.user_id) ?? []),
+      ...(linkedId ? (incByPerson.get(linkedId) ?? []) : []),
+    ];
+    const advances = linkedId ? (advByPerson.get(linkedId) ?? []) : [];
     return {
       user_id: m.user_id,
       display_name: m.display_name,
@@ -162,7 +184,8 @@ export default async function TeamPage() {
       role: roleMap.get(m.user_id) ?? "staff",
       payslips: slips,
       hours: hoursByUser.get(m.user_id) ?? null,
-      incidents: incByUser.get(m.user_id) ?? [],
+      incidents,
+      advances,
       taskStats: statsByUser.get(m.user_id) ?? null,
     };
   });

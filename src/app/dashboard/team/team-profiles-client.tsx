@@ -58,6 +58,7 @@ export type Profile = {
   payslips: Payslip[];
   hours: Hours | null;
   incidents: Incident[];
+  advances: Advance[];
   taskStats: TaskStats | null;
 };
 
@@ -221,6 +222,33 @@ export function TeamProfilesClient({ profiles, offPeople = [], adminAvailable }:
   );
 }
 
+function AdvancesSection({ advances }: { advances: Advance[] }) {
+  const outstanding = advances.filter((a) => a.status === "outstanding");
+  return (
+    <section>
+      <h3 className="flex items-center gap-1.5 font-serif font-bold text-base text-ink mb-2"><HandCoins className="w-4 h-4" /> Cash advances</h3>
+      {advances.length === 0 ? (
+        <p className="text-sm text-inkSoft">No cash advances. Record one in Payroll → Cash advances.</p>
+      ) : (
+        <div className="border border-border rounded-lg divide-y divide-border">
+          {advances.map((a) => (
+            <div key={a.id} className="flex items-center justify-between px-3 py-2 text-sm">
+              <span className="text-ink">{fmtDate(a.advance_date)} · {peso.format(a.principal)}</span>
+              <span className="flex items-center gap-3">
+                <span className="tabular-nums text-inkSoft">{peso.format(a.balance)} left</span>
+                <span className={cn("text-[11px] font-semibold", a.status === "settled" ? "text-green" : "text-yellow")}>{a.status}</span>
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+      {outstanding.length > 0 ? (
+        <p className="text-xs text-inkSoft mt-1">Repayments are deducted on payslips in each pay run.</p>
+      ) : null}
+    </section>
+  );
+}
+
 function OffPersonModal({ p, onClose }: { p: OffPerson; onClose: () => void }) {
   const router = useRouter();
   const toast = useToast();
@@ -246,8 +274,6 @@ function OffPersonModal({ p, onClose }: { p: OffPerson; onClose: () => void }) {
     toast.push("Profile saved", "success");
     router.refresh();
   }
-
-  const outstanding = p.advances.filter((a) => a.status === "outstanding");
 
   return (
     <Modal open onClose={busy ? () => {} : onClose} title={p.name} description="Off-system staff · paper timekeeping" size="lg"
@@ -275,28 +301,7 @@ function OffPersonModal({ p, onClose }: { p: OffPerson; onClose: () => void }) {
           </div>
         </section>
 
-        {/* Cash advances */}
-        <section>
-          <h3 className="flex items-center gap-1.5 font-serif font-bold text-base text-ink mb-2"><HandCoins className="w-4 h-4" /> Cash advances</h3>
-          {p.advances.length === 0 ? (
-            <p className="text-sm text-inkSoft">No cash advances. Record one in Payroll → Cash advances.</p>
-          ) : (
-            <div className="border border-border rounded-lg divide-y divide-border">
-              {p.advances.map((a) => (
-                <div key={a.id} className="flex items-center justify-between px-3 py-2 text-sm">
-                  <span className="text-ink">{fmtDate(a.advance_date)} · {peso.format(a.principal)}</span>
-                  <span className="flex items-center gap-3">
-                    <span className="tabular-nums text-inkSoft">{peso.format(a.balance)} left</span>
-                    <span className={cn("text-[11px] font-semibold", a.status === "settled" ? "text-green" : "text-yellow")}>{a.status}</span>
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
-          {outstanding.length > 0 ? (
-            <p className="text-xs text-inkSoft mt-1">Repayments are deducted on payslips in each pay run.</p>
-          ) : null}
-        </section>
+        <AdvancesSection advances={p.advances} />
 
         {/* Payslips + internal timesheet basis */}
         <section>
@@ -553,6 +558,9 @@ function ProfileModal({ p, onClose }: { p: Profile; onClose: () => void }) {
             <div className="space-y-1"><Label>Account name</Label><Input value={accountName} onChange={(e) => setAccountName(e.target.value)} disabled={busy} /></div>
           </div>
         </section>
+
+        {/* Cash advances (includes any carried over from a linked payroll record) */}
+        <AdvancesSection advances={p.advances} />
 
         {/* Payslips + internal timesheet basis */}
         <section>
