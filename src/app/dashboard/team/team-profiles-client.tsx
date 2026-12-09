@@ -84,7 +84,10 @@ export type OffPerson = {
   advances: Advance[];
 };
 
-const ROLE_OPTIONS: Role[] = ["owner", "partner", "manager", "staff", "marketing"];
+// Must include every role a login can hold. If a role is missing here, opening
+// that person's profile shows a mismatched dropdown and SAVING can silently
+// downgrade them (this is how production girls got flipped to staff).
+const ROLE_OPTIONS: Role[] = ["owner", "partner", "manager", "staff", "marketing", "production"];
 const STATUS_OPTIONS = ["active", "on_leave", "inactive"];
 const peso = new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP" });
 const ROLE_TONE: Record<string, string> = {
