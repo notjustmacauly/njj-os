@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { FileText, Shield, Wallet, User as UserIcon, Clock, IdCard, ClipboardList, Trash2, Plus, ListChecks, HandCoins } from "lucide-react";
+import { FileText, Shield, Wallet, User as UserIcon, Clock, IdCard, ClipboardList, Trash2, Plus, ListChecks, HandCoins, UserPlus } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { DateInput } from "@/components/ui/date-input";
@@ -15,6 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 import type { Role } from "@/lib/roles";
+import { InviteMemberModal } from "@/components/team/invite-member-modal";
 
 export type TsDay = { label?: string; date?: string; start?: string; end?: string; break1h?: boolean; hours?: number | string; rate?: number | string; amount?: number | string };
 export type Payslip = { token: string; amount: number; label: string; pay_date: string; breakdown?: TsDay[] | null };
@@ -114,11 +115,18 @@ const KIND_OPTIONS = ["note", "concern", "incident", "performance", "commendatio
 export function TeamProfilesClient({ profiles, offPeople = [], adminAvailable }: { profiles: Profile[]; offPeople?: OffPerson[]; adminAvailable: boolean }) {
   const [open, setOpen] = React.useState<Profile | null>(null);
   const [openOff, setOpenOff] = React.useState<OffPerson | null>(null);
+  const [inviteOpen, setInviteOpen] = React.useState(false);
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="font-serif font-bold text-3xl text-ink">Team</h1>
-        <p className="text-sm text-inkSoft mt-1">Profiles, access, pay and payslips — owner only.</p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="font-serif font-bold text-3xl text-ink">Team</h1>
+          <p className="text-sm text-inkSoft mt-1">Profiles, access, pay and payslips — owner only.</p>
+        </div>
+        <Button onClick={() => setInviteOpen(true)}>
+          <UserPlus className="w-4 h-4" />
+          Add member
+        </Button>
       </div>
 
       {!adminAvailable ? (
@@ -208,6 +216,7 @@ export function TeamProfilesClient({ profiles, offPeople = [], adminAvailable }:
 
       {open ? <ProfileModal p={open} onClose={() => setOpen(null)} /> : null}
       {openOff ? <OffPersonModal p={openOff} onClose={() => setOpenOff(null)} /> : null}
+      <InviteMemberModal open={inviteOpen} adminApiAvailable={adminAvailable} onClose={() => setInviteOpen(false)} />
     </div>
   );
 }

@@ -115,11 +115,19 @@ const SECTIONS: Section[] = [
     ],
   },
   {
+    label: "Team",
+    items: [
+      // Owner's full team hub (profiles, pay, payslips, invite) — its own
+      // top-level page, above Settings.
+      { href: "/dashboard/team", label: "Team", icon: Users, roles: ["owner"] },
+    ],
+  },
+  {
     label: "Settings",
     items: [
-      // One gear entry. Catalog, Notifications, Team, Activity Log and the
-      // Expense bot are tabs inside (see settings/settings-nav.tsx).
-      { href: "/dashboard/settings", label: "Settings", icon: Settings, roles: TRACKER_ROLES, alsoActive: ["/dashboard/team"] },
+      // One gear entry. Catalog, Notifications, Activity Log and the Expense
+      // bot are tabs inside (see settings/settings-nav.tsx).
+      { href: "/dashboard/settings", label: "Settings", icon: Settings, roles: TRACKER_ROLES },
     ],
   },
 ];
