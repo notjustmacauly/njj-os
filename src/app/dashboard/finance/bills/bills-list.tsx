@@ -20,7 +20,19 @@ export type BillRow = {
   partner_id: string;
   partner_name: string;
   wix_invoice_url: string | null;
+  source: string;
+  period_start: string | null;
+  period_end: string | null;
 };
+
+// Red pill marking a bill the billing agent drafted (vs. one keyed in by hand).
+function AgentTag() {
+  return (
+    <span className="inline-flex items-center rounded-full border border-coral/40 bg-coral/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-smallcaps text-coral">
+      Agent drafted
+    </span>
+  );
+}
 
 const STATUS_TONE: Record<BillRow["status"], string> = {
   draft: "bg-creamDk text-inkSoft",
@@ -35,7 +47,15 @@ function isOverdue(b: BillRow): boolean {
   return due.getTime() < Date.now();
 }
 
-export function BillsList({ rows }: { rows: BillRow[] }) {
+export function BillsList({
+  rows,
+  priorBalance = {},
+}: {
+  rows: BillRow[];
+  priorBalance?: Record<string, number>;
+}) {
+  // Agent-drafted bills still in draft = the approval queue.
+  const agentDrafts = rows.filter((r) => r.source === "agent" && r.status === "draft");
   const [partnerFilter, setPartnerFilter] = React.useState<string>("");
   const [statusFilter, setStatusFilter] = React.useState<Set<BillRow["status"]>>(
     new Set(["draft", "issued"] as BillRow["status"][]),
@@ -69,6 +89,71 @@ export function BillsList({ rows }: { rows: BillRow[] }) {
   return (
     <div className="space-y-4">
       <PagerPublisher entity="bills" segments={filtered.map((r) => r.id)} />
+
+      {agentDrafts.length > 0 ? (
+        <section className="bg-white border border-coral/30 rounded-lg shadow-card overflow-hidden">
+          <div className="px-5 py-4 border-b border-border flex items-center justify-between gap-3">
+            <div>
+              <h2 className="font-serif font-bold text-lg text-ink">Awaiting approval</h2>
+              <p className="text-xs text-inkSoft mt-0.5">
+                Drafted by the billing agent. Review each one, then issue it to send.
+              </p>
+            </div>
+            <span className="shrink-0 inline-flex items-center rounded-full border border-coral/40 bg-coral/10 px-2.5 py-1 text-xs font-semibold text-coral">
+              {agentDrafts.length} to review
+            </span>
+          </div>
+          <ul className="divide-y divide-border">
+            {agentDrafts.map((r) => {
+              const prior = priorBalance[r.partner_id] ?? 0;
+              return (
+                <li
+                  key={r.id}
+                  className="px-5 py-3.5 flex flex-wrap items-center gap-x-4 gap-y-2"
+                >
+                  <div className="min-w-[12rem] flex-1">
+                    <div className="flex items-center gap-2">
+                      <span className="font-semibold text-ink">{r.partner_name}</span>
+                      <AgentTag />
+                    </div>
+                    <div className="text-xs text-inkSoft mt-0.5 font-mono">
+                      {r.external_id ?? r.id.slice(0, 8)}
+                      {r.period_start && r.period_end ? (
+                        <span className="font-sans">
+                          {" "}
+                          · deliveries {formatDate(r.period_start)} – {formatDate(r.period_end)}
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <div className="font-serif font-bold text-lg text-ink tabular-nums">
+                      {formatPHP(r.total)}
+                    </div>
+                    {prior > 0 ? (
+                      <Link
+                        href={`/dashboard/finance/statements/${r.partner_id}`}
+                        className="text-xs text-coral hover:underline"
+                      >
+                        + statement: {formatPHP(prior)} prior due
+                      </Link>
+                    ) : (
+                      <span className="text-xs text-inkSoft">no prior balance</span>
+                    )}
+                  </div>
+                  <Link
+                    href={`/dashboard/finance/bills/${r.id}`}
+                    className="inline-flex items-center rounded-md border border-berryLt bg-white px-3 py-1.5 text-xs font-semibold text-berry hover:bg-berryBg"
+                  >
+                    Review &amp; approve
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : null}
+
       <div className="bg-white border border-border rounded-lg shadow-card p-4 space-y-3">
         <div className="flex flex-wrap items-end gap-3">
           <div className="min-w-[16rem]">
@@ -153,6 +238,11 @@ export function BillsList({ rows }: { rows: BillRow[] }) {
                       >
                         {r.external_id ?? r.id.slice(0, 8)}
                       </Link>
+                      {r.source === "agent" ? (
+                        <div className="mt-1">
+                          <AgentTag />
+                        </div>
+                      ) : null}
                     </td>
                     <td className="px-4 py-2.5 text-ink font-semibold">{r.partner_name}</td>
                     <td className="px-4 py-2.5 text-xs text-inkSoft whitespace-nowrap">
@@ -234,6 +324,11 @@ export function BillsList({ rows }: { rows: BillRow[] }) {
                   </span>
                 </div>
                 <div className="font-semibold text-ink mt-1 truncate">{r.partner_name}</div>
+                {r.source === "agent" ? (
+                  <div className="mt-1">
+                    <AgentTag />
+                  </div>
+                ) : null}
                 <div className="flex items-center justify-between mt-2 text-xs">
                   <span className="text-inkSoft">{formatDate(r.bill_date)}</span>
                   <span className="font-serif font-bold text-base text-ink tabular-nums">
@@ -263,8 +358,8 @@ export function BillsList({ rows }: { rows: BillRow[] }) {
       </div>
 
       <p className="text-[11px] text-inkSoft px-1">
-        Bill creation lands in Phase 3 with the receivables → bill RPC. View, issue, pay, and
-        cancel are available now for bills created via other paths.
+        Bills are drafted from the Receivables screen, or generated per billing period by the
+        billing agent. Drafts stay unsent until you review and issue them.
       </p>
     </div>
   );

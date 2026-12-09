@@ -1,7 +1,8 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { BillsList, type BillRow } from "./bills-list";
-import { OWNER_PARTNER_MANAGER, type Role } from "@/lib/roles";
+import { GenerateBillsButton } from "./generate-bills-button";
+import { OWNER_PARTNER, OWNER_PARTNER_MANAGER, type Role } from "@/lib/roles";
 
 // Always render fresh so newly created/issued bills show up immediately.
 export const dynamic = "force-dynamic";
@@ -22,11 +23,12 @@ export default async function BillsPage() {
     .single();
   const role = roleRow?.role as Role | null;
   if (!role || !READ_ROLES.includes(role)) redirect("/dashboard/finance");
+  const canGenerate = OWNER_PARTNER.includes(role);
 
   const { data: bills } = await supabase
     .from("bills")
     .select(
-      "id, external_id, bill_date, due_date, status, subtotal, total, paid_amount, paid_date, paid_account_code, partner_id, wix_invoice_url, partner:partners(name)",
+      "id, external_id, bill_date, due_date, status, subtotal, total, paid_amount, paid_date, paid_account_code, partner_id, wix_invoice_url, source, period_start, period_end, partner:partners(name)",
     )
     .is("deleted_at", null)
     .order("bill_date", { ascending: false })
@@ -45,6 +47,9 @@ export default async function BillsPage() {
     paid_account_code: string | null;
     partner_id: string;
     wix_invoice_url: string | null;
+    source: string | null;
+    period_start: string | null;
+    period_end: string | null;
     partner: { name: string } | { name: string }[] | null;
   }>).map((b) => {
     const partner = Array.isArray(b.partner) ? b.partner[0] : b.partner;
@@ -62,22 +67,35 @@ export default async function BillsPage() {
       partner_id: b.partner_id,
       partner_name: partner?.name ?? "—",
       wix_invoice_url: b.wix_invoice_url,
+      source: b.source ?? "manual",
+      period_start: b.period_start,
+      period_end: b.period_end,
     };
   });
 
+  // Each partner's outstanding prior balance (issued, unpaid) — drives the
+  // "statement attached" hint on an agent draft.
+  const priorBalance: Record<string, number> = {};
+  for (const b of normalized) {
+    if (b.status === "issued") {
+      const bal = b.total - b.paid_amount;
+      if (bal > 0) priorBalance[b.partner_id] = (priorBalance[b.partner_id] ?? 0) + bal;
+    }
+  }
+
   return (
     <div className="space-y-5">
-      <header>
-        <h1 className="font-serif font-bold text-3xl text-ink">
-          <span aria-hidden className="mr-2">📑</span>
-          Bills
-        </h1>
-        <p className="text-sm text-inkSoft mt-1">
-          B2B invoices grouping one or more delivered orders into a single payable.
-        </p>
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="font-serif font-bold text-3xl text-ink">Bills</h1>
+          <p className="text-sm text-inkSoft mt-1">
+            B2B invoices grouping one or more delivered orders into a single payable.
+          </p>
+        </div>
+        {canGenerate ? <GenerateBillsButton /> : null}
       </header>
 
-      <BillsList rows={normalized} />
+      <BillsList rows={normalized} priorBalance={priorBalance} />
     </div>
   );
 }
