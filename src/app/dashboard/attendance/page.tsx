@@ -32,7 +32,7 @@ export default async function AttendancePage() {
     supabase
       .from("attendance")
       .select(
-        "id, user_id, clock_in_at, clock_in_lat, clock_in_lng, clock_in_accuracy, clock_in_far, clock_out_at, clock_out_lat, clock_out_lng, clock_out_accuracy",
+        "id, user_id, clock_in_at, clock_in_lat, clock_in_lng, clock_in_accuracy, clock_in_far, clock_in_selfie_path, clock_out_at, clock_out_lat, clock_out_lng, clock_out_accuracy, clock_out_selfie_path",
       )
       .order("clock_in_at", { ascending: false })
       .limit(200),

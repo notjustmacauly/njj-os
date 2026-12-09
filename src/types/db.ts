@@ -58,10 +58,12 @@ export type Database = {
           clock_in_far: boolean | null
           clock_in_lat: number | null
           clock_in_lng: number | null
+          clock_in_selfie_path: string | null
           clock_out_accuracy: number | null
           clock_out_at: string | null
           clock_out_lat: number | null
           clock_out_lng: number | null
+          clock_out_selfie_path: string | null
           created_at: string
           id: string
           note: string | null
@@ -74,10 +76,12 @@ export type Database = {
           clock_in_far?: boolean | null
           clock_in_lat?: number | null
           clock_in_lng?: number | null
+          clock_in_selfie_path?: string | null
           clock_out_accuracy?: number | null
           clock_out_at?: string | null
           clock_out_lat?: number | null
           clock_out_lng?: number | null
+          clock_out_selfie_path?: string | null
           created_at?: string
           id?: string
           note?: string | null
@@ -90,10 +94,12 @@ export type Database = {
           clock_in_far?: boolean | null
           clock_in_lat?: number | null
           clock_in_lng?: number | null
+          clock_in_selfie_path?: string | null
           clock_out_accuracy?: number | null
           clock_out_at?: string | null
           clock_out_lat?: number | null
           clock_out_lng?: number | null
+          clock_out_selfie_path?: string | null
           created_at?: string
           id?: string
           note?: string | null
@@ -5113,11 +5119,11 @@ export type Database = {
       check_in_ticket: { Args: { p_ticket_id: string }; Returns: Json }
       check_request: { Args: never; Returns: undefined }
       clock_in: {
-        Args: { p_accuracy?: number; p_lat?: number; p_lng?: number }
+        Args: { p_accuracy?: number; p_lat?: number; p_lng?: number; p_selfie_path?: string }
         Returns: string
       }
       clock_out: {
-        Args: { p_accuracy?: number; p_lat?: number; p_lng?: number }
+        Args: { p_accuracy?: number; p_lat?: number; p_lng?: number; p_selfie_path?: string }
         Returns: string
       }
       close_expired_pin_shifts: { Args: never; Returns: number }

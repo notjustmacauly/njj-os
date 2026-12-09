@@ -2,11 +2,14 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Clock, MapPin, LogIn, LogOut } from "lucide-react";
+import { Clock, MapPin, LogIn, LogOut, Camera } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
+import { SelfieCapture } from "./selfie-capture";
+
+const SELFIE_BUCKET = "attendance-selfies";
 
 export type AttendanceRow = {
   id: string;
@@ -16,10 +19,12 @@ export type AttendanceRow = {
   clock_in_lng: number | null;
   clock_in_accuracy: number | null;
   clock_in_far: boolean | null;
+  clock_in_selfie_path: string | null;
   clock_out_at: string | null;
   clock_out_lat: number | null;
   clock_out_lng: number | null;
   clock_out_accuracy: number | null;
+  clock_out_selfie_path: string | null;
 };
 export type Member = { user_id: string; display_name: string };
 export type HoursRow = {
@@ -80,39 +85,61 @@ export function AttendanceClient({
   const toast = useToast();
   const [busy, setBusy] = React.useState(false);
 
+  const [selfieKind, setSelfieKind] = React.useState<"in" | "out" | null>(null);
+
   const nameOf = (id: string) => members.find((m) => m.user_id === id)?.display_name ?? "—";
   const myRows = rows.filter((r) => r.user_id === currentUserId);
   const openShift = myRows.find((r) => !r.clock_out_at) ?? null;
 
-  async function punch(kind: "in" | "out") {
+  // A selfie is required to clock in/out. Tapping Time-in/out opens the camera;
+  // the actual punch happens once a photo is captured.
+  function startPunch(kind: "in" | "out") {
     if (busy) return;
+    setSelfieKind(kind);
+  }
+
+  async function finishPunch(photo: Blob) {
+    const kind = selfieKind;
+    if (!kind || busy) return;
     setBusy(true);
+    const supabase = createClient();
+
+    // Location is required to clock in (unchanged rule).
     const pos = await getPosition();
     if (kind === "in" && !pos) {
       setBusy(false);
-      toast.push("Location is required to time in. Allow location access in your browser, then try again.", "error");
+      toast.push("Location is required to time in. Allow location access, then try again.", "error");
       return;
     }
-    const supabase = createClient();
+
+    // Upload the selfie to the private bucket under this user's folder.
+    const path = `${currentUserId}/${Date.now()}-${kind}.jpg`;
+    const up = await supabase.storage.from(SELFIE_BUCKET).upload(path, photo, {
+      contentType: "image/jpeg",
+      upsert: false,
+    });
+    if (up.error) {
+      setBusy(false);
+      toast.push(`Couldn't save the selfie: ${up.error.message}`, "error");
+      return;
+    }
+
     const fn = kind === "in" ? "clock_in" : "clock_out";
     const { error } = await supabase.rpc(fn, {
       p_lat: pos?.lat ?? null,
       p_lng: pos?.lng ?? null,
       p_accuracy: pos?.acc ?? null,
+      p_selfie_path: path,
     });
     setBusy(false);
     if (error) {
+      // Roll back the orphaned upload so a failed punch doesn't leave a photo.
+      await supabase.storage.from(SELFIE_BUCKET).remove([path]).catch(() => {});
       toast.push(error.message, "error");
       return;
     }
-    toast.push(
-      kind === "in"
-        ? pos
-          ? "Timed in · location recorded"
-          : "Timed in · no location (permission off)"
-        : "Timed out",
-      "success",
-    );
+    setSelfieKind(null);
+    toast.push(kind === "in" ? "Timed in · selfie + location recorded" : "Timed out · selfie recorded", "success");
     router.refresh();
   }
 
@@ -148,7 +175,7 @@ export function AttendanceClient({
             ) : (
               <div className="text-xs text-inkSoft">No location recorded</div>
             )}
-            <Button variant="dangerGhost" onClick={() => punch("out")} disabled={busy}>
+            <Button variant="dangerGhost" onClick={() => startPunch("out")} disabled={busy}>
               <LogOut className="w-4 h-4 mr-1.5" />
               {busy ? "…" : "Time out"}
             </Button>
@@ -160,11 +187,12 @@ export function AttendanceClient({
               <span className="font-semibold text-ink">Not clocked in</span>
             </div>
             <p className="text-xs text-inkSoft">
-              Your browser will ask to share your location so we can record where you timed in.
+              You&rsquo;ll take a quick selfie, and your browser will ask to share your location, so we can record
+              who timed in and where.
             </p>
-            <Button onClick={() => punch("in")} disabled={busy}>
+            <Button onClick={() => startPunch("in")} disabled={busy}>
               <LogIn className="w-4 h-4 mr-1.5" />
-              {busy ? "Getting location…" : "Time in"}
+              {busy ? "Working…" : "Time in"}
             </Button>
           </div>
         )}
@@ -224,7 +252,40 @@ export function AttendanceClient({
           </div>
         </>
       ) : null}
+
+      <SelfieCapture
+        open={selfieKind !== null}
+        kind={selfieKind ?? "in"}
+        busy={busy}
+        onCancel={() => { if (!busy) setSelfieKind(null); }}
+        onCapture={finishPunch}
+      />
     </div>
+  );
+}
+
+// Owner/supervisor (and the staffer themselves) can open the stored selfie; the
+// bucket is private so we mint a short-lived signed URL on click.
+function SelfiePhotoLink({ path, label }: { path: string | null; label: string }) {
+  const toast = useToast();
+  const [loading, setLoading] = React.useState(false);
+  if (!path) return <span className="text-inkSoft/60">no photo</span>;
+  async function open() {
+    if (loading) return;
+    setLoading(true);
+    const supabase = createClient();
+    const { data, error } = await supabase.storage.from(SELFIE_BUCKET).createSignedUrl(path!, 3600);
+    setLoading(false);
+    if (error || !data?.signedUrl) {
+      toast.push("Couldn't open the photo.", "error");
+      return;
+    }
+    window.open(data.signedUrl, "_blank", "noopener,noreferrer");
+  }
+  return (
+    <button type="button" onClick={open} disabled={loading} className="inline-flex items-center gap-1 text-berry hover:underline">
+      <Camera className="w-3.5 h-3.5" /> {loading ? "…" : label}
+    </button>
   );
 }
 
@@ -291,9 +352,10 @@ function AttendanceTable({
               <td className="px-4 py-2 text-inkSoft">{duration(r.clock_in_at, r.clock_out_at)}</td>
               <td className="px-4 py-2">
                 <div className="space-y-1 text-xs">
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-1.5 flex-wrap">
                     <span className="text-inkSoft w-6 shrink-0">In</span>
                     <LocationCell lat={r.clock_in_lat} lng={r.clock_in_lng} accuracy={r.clock_in_accuracy} />
+                    <SelfiePhotoLink path={r.clock_in_selfie_path} label="Selfie" />
                     {r.clock_in_far ? (
                       <span
                         className="inline-flex items-center rounded-full bg-salmonBg text-coral px-1.5 py-0.5 text-[10px] font-semibold"
@@ -304,9 +366,10 @@ function AttendanceTable({
                     ) : null}
                   </div>
                   {r.clock_out_at ? (
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1.5 flex-wrap">
                       <span className="text-inkSoft w-6 shrink-0">Out</span>
                       <LocationCell lat={r.clock_out_lat} lng={r.clock_out_lng} accuracy={r.clock_out_accuracy} />
+                      <SelfiePhotoLink path={r.clock_out_selfie_path} label="Selfie" />
                     </div>
                   ) : null}
                 </div>
