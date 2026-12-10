@@ -113,6 +113,7 @@ export default async function PosSessionDetailPage({
   });
   const recon = (reconData ?? []) as Array<{
     sku_code: string;
+    expected: number | null;
     loaded: number;
     closing: number | null;
     gone: number;
@@ -120,6 +121,7 @@ export default async function PosSessionDetailPage({
     staff_free: number;
     variance: number;
   }>;
+  const hasPacked = recon.some((r) => r.expected !== null);
   const SKU_NAME: Record<string, string> = {
     PCL: "Pineapple",
     ACG: "Apple-Carrot",
@@ -327,6 +329,7 @@ export default async function PosSessionDetailPage({
               <thead className="bg-cream text-inkSoft">
                 <tr>
                   <th className="text-left font-semibold px-3 py-2">Item</th>
+                  {hasPacked ? <th className="text-right font-semibold px-3 py-2">Packed</th> : null}
                   <th className="text-right font-semibold px-3 py-2">Loaded</th>
                   <th className="text-right font-semibold px-3 py-2">Left</th>
                   <th className="text-right font-semibold px-3 py-2">Gone</th>
@@ -343,6 +346,11 @@ export default async function PosSessionDetailPage({
                         <span className="text-inkSoft text-xs"> · {r.staff_free} free to staff</span>
                       ) : null}
                     </td>
+                    {hasPacked ? (
+                      <td className="px-3 py-2 text-right tabular-nums text-inkSoft">
+                        {r.expected ?? "—"}
+                      </td>
+                    ) : null}
                     <td className="px-3 py-2 text-right tabular-nums">{r.loaded}</td>
                     <td className="px-3 py-2 text-right tabular-nums">{r.closing ?? "—"}</td>
                     <td className="px-3 py-2 text-right tabular-nums">{r.gone}</td>

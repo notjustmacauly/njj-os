@@ -2971,6 +2971,69 @@ export type Database = {
         }
         Relationships: []
       }
+      pos_events: {
+        Row: {
+          id: string
+          name: string
+          event_date: string | null
+          status: string
+          notes: string | null
+          created_by_user_id: string | null
+          created_at: string
+          updated_at: string
+          deleted_at: string | null
+        }
+        Insert: {
+          id?: string
+          name: string
+          event_date?: string | null
+          status?: string
+          notes?: string | null
+          created_by_user_id?: string | null
+          created_at?: string
+          updated_at?: string
+          deleted_at?: string | null
+        }
+        Update: {
+          id?: string
+          name?: string
+          event_date?: string | null
+          status?: string
+          notes?: string | null
+          created_by_user_id?: string | null
+          created_at?: string
+          updated_at?: string
+          deleted_at?: string | null
+        }
+        Relationships: []
+      }
+      pos_event_lines: {
+        Row: {
+          id: string
+          event_id: string
+          sku_code: string
+          batch_id: string | null
+          expected_qty: number
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          event_id: string
+          sku_code: string
+          batch_id?: string | null
+          expected_qty?: number
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          event_id?: string
+          sku_code?: string
+          batch_id?: string | null
+          expected_qty?: number
+          created_at?: string
+        }
+        Relationships: []
+      }
       pos_shift_stock: {
         Row: {
           id: string
@@ -2979,6 +3042,7 @@ export type Database = {
           batch_id: string | null
           loaded_qty: number
           closing_qty: number | null
+          expected_qty: number | null
           created_at: string
           updated_at: string
         }
@@ -2989,6 +3053,7 @@ export type Database = {
           batch_id?: string | null
           loaded_qty?: number
           closing_qty?: number | null
+          expected_qty?: number | null
           created_at?: string
           updated_at?: string
         }
@@ -2999,6 +3064,7 @@ export type Database = {
           batch_id?: string | null
           loaded_qty?: number
           closing_qty?: number | null
+          expected_qty?: number | null
           created_at?: string
           updated_at?: string
         }
@@ -3014,6 +3080,7 @@ export type Database = {
           default_batch_pcl: string | null
           default_batch_wpm: string | null
           deleted_at: string | null
+          event_id: string | null
           event_name: string | null
           external_id: string | null
           id: string
@@ -3036,6 +3103,7 @@ export type Database = {
           default_batch_pcl?: string | null
           default_batch_wpm?: string | null
           deleted_at?: string | null
+          event_id?: string | null
           event_name?: string | null
           external_id?: string | null
           id?: string
@@ -3058,6 +3126,7 @@ export type Database = {
           default_batch_pcl?: string | null
           default_batch_wpm?: string | null
           deleted_at?: string | null
+          event_id?: string | null
           event_name?: string | null
           external_id?: string | null
           id?: string
@@ -5173,6 +5242,7 @@ export type Database = {
         Args: { p_shift_id: string }
         Returns: {
           sku_code: string
+          expected: number | null
           loaded: number
           closing: number | null
           gone: number
@@ -5658,8 +5728,23 @@ export type Database = {
           p_shift_date?: string
           p_staff_name?: string
           p_stock?: Json
+          p_event_id?: string
         }
         Returns: string
+      }
+      save_pos_event: {
+        Args: {
+          p_id?: string
+          p_name?: string
+          p_event_date?: string
+          p_notes?: string
+          p_lines?: Json
+        }
+        Returns: string
+      }
+      set_pos_event_status: {
+        Args: { p_id: string; p_status: string }
+        Returns: undefined
       }
       pad_min3: { Args: { n: number }; Returns: string }
       partner_price_for_sku: {

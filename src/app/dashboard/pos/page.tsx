@@ -170,7 +170,7 @@ export default async function PosPage() {
   }
 
   // ── State 1: no open shift → show open-shift form
-  const [{ data: invData }, { data: recentShifts }] = await Promise.all([
+  const [{ data: invData }, { data: recentShifts }, { data: plannedData }] = await Promise.all([
     supabase
       .from("inventory_summary")
       .select("batch_id, batch_external_id, sku_code, remaining, batch_date")
@@ -184,7 +184,27 @@ export default async function PosPage() {
       .is("deleted_at", null)
       .order("opened_at", { ascending: false })
       .limit(20),
+    // Planned events the opener can start from (prefilled, verify-only counts).
+    supabase
+      .from("pos_events")
+      .select("id, name, event_date, pos_event_lines(sku_code, batch_id, expected_qty)")
+      .eq("status", "planned")
+      .is("deleted_at", null)
+      .order("event_date", { ascending: true, nullsFirst: false })
+      .limit(20),
   ]);
+
+  const plannedEvents = ((plannedData ?? []) as Array<{
+    id: string;
+    name: string;
+    event_date: string | null;
+    pos_event_lines: Array<{ sku_code: string; batch_id: string | null; expected_qty: number }>;
+  }>).map((e) => ({
+    id: e.id,
+    name: e.name,
+    event_date: e.event_date,
+    lines: e.pos_event_lines ?? [],
+  }));
 
   const batchesBySku: Record<"PCL" | "ACG" | "WPM", BatchOption[]> = {
     PCL: [],
@@ -223,6 +243,7 @@ export default async function PosPage() {
       defaultStaffName={displayNameFromEmail(user.email ?? "")}
       recentEventNames={recentEventNames}
       batchesBySku={batchesBySku}
+      plannedEvents={plannedEvents}
     />
   );
 }

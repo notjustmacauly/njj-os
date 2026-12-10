@@ -201,6 +201,17 @@ export function Sidebar({ role, email }: { role: Role; email: string }) {
             </span>
           </Link>
 
+          {/* Event pre-setup — pack/plan the load-out before the booth opens. */}
+          {(["owner", "partner", "manager"] as Role[]).includes(role) ? (
+            <Link
+              href="/dashboard/pos/events"
+              className="mt-2 flex items-center justify-center gap-1.5 text-xs font-semibold text-berry hover:underline"
+            >
+              <ShoppingCart className="w-3.5 h-3.5" />
+              Set up events
+            </Link>
+          ) : null}
+
           {/* Quick actions — the two most-used create flows. */}
           {QUICK_ACTION_ROLES.includes(role) ? (
             <div className="grid grid-cols-2 gap-2 mt-2">
