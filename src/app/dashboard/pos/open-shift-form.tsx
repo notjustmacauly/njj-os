@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { ShoppingCart, Plus, X } from "lucide-react";
+import { ShoppingCart, Plus, X, Check, Pencil } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -16,7 +16,11 @@ import { SKU_EMOJI } from "./pricing";
 import { BOTTLES_PER_BOX, FLAVORS, FLAVOR_LABEL, type Flavor, type PlannedEvent } from "./stock-config";
 import type { BatchOption } from "./types";
 
-type JuiceRow = { key: string; batchId: string; qty: string; expected: number | null };
+// `expected` is the packed count (null for ad-hoc rows). When it's set the row
+// is a verify-row: `verify` holds the checker's decision ("correct" accepts the
+// packed count, "modify" means they're typing the real count into `qty`).
+type Verify = "correct" | "modify" | null;
+type JuiceRow = { key: string; batchId: string; qty: string; expected: number | null; verify: Verify };
 
 function newKey(): string {
   return Math.random().toString(36).slice(2);
@@ -59,13 +63,23 @@ export function OpenShiftForm({
 
   // One juice row per flavor to start, with the FIFO batch preselected.
   const [juice, setJuice] = React.useState<Record<Flavor, JuiceRow[]>>(() => ({
-    PCL: [{ key: newKey(), batchId: batchesBySku.PCL[0]?.batch_id ?? "", qty: "", expected: null }],
-    ACG: [{ key: newKey(), batchId: batchesBySku.ACG[0]?.batch_id ?? "", qty: "", expected: null }],
-    WPM: [{ key: newKey(), batchId: batchesBySku.WPM[0]?.batch_id ?? "", qty: "", expected: null }],
+    PCL: [{ key: newKey(), batchId: batchesBySku.PCL[0]?.batch_id ?? "", qty: "", expected: null, verify: null }],
+    ACG: [{ key: newKey(), batchId: batchesBySku.ACG[0]?.batch_id ?? "", qty: "", expected: null, verify: null }],
+    WPM: [{ key: newKey(), batchId: batchesBySku.WPM[0]?.batch_id ?? "", qty: "", expected: null, verify: null }],
   }));
 
   const [waterBoxes, setWaterBoxes] = React.useState("");
   const [waterLoose, setWaterLoose] = React.useState("");
+  const [waterVerify, setWaterVerify] = React.useState<Verify>(null);
+
+  // Batch external-id lookup, so a locked packed row can show which batch.
+  const batchLabel = React.useCallback(
+    (flavor: Flavor, batchId: string): string => {
+      const b = batchesBySku[flavor].find((x) => x.batch_id === batchId);
+      return b ? b.external_id : "batch";
+    },
+    [batchesBySku],
+  );
   const [notes, setNotes] = React.useState("");
   const [submitting, setSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -74,7 +88,16 @@ export function OpenShiftForm({
   function applyEvent(id: string) {
     setSelectedEventId(id);
     if (!id) {
+      // Back to ad-hoc: clear every packed figure and verification.
       setWaterExpected(null);
+      setWaterVerify(null);
+      setWaterBoxes("");
+      setWaterLoose("");
+      setJuice({
+        PCL: [{ key: newKey(), batchId: batchesBySku.PCL[0]?.batch_id ?? "", qty: "", expected: null, verify: null }],
+        ACG: [{ key: newKey(), batchId: batchesBySku.ACG[0]?.batch_id ?? "", qty: "", expected: null, verify: null }],
+        WPM: [{ key: newKey(), batchId: batchesBySku.WPM[0]?.batch_id ?? "", qty: "", expected: null, verify: null }],
+      });
       return;
     }
     const ev = plannedEvents.find((e) => e.id === id);
@@ -86,19 +109,22 @@ export function OpenShiftForm({
       const lines = ev.lines.filter((l) => l.sku_code === f);
       next[f] =
         lines.length > 0
-          ? lines.map((l) => ({
+          ? // Packed rows: figure is locked, qty stays blank until verified.
+            lines.map((l) => ({
               key: newKey(),
               batchId: l.batch_id ?? "",
-              qty: String(l.expected_qty),
+              qty: "",
               expected: l.expected_qty,
+              verify: null as Verify,
             }))
-          : [{ key: newKey(), batchId: batchesBySku[f][0]?.batch_id ?? "", qty: "", expected: null }];
+          : [{ key: newKey(), batchId: batchesBySku[f][0]?.batch_id ?? "", qty: "", expected: null, verify: null }];
     }
     setJuice(next);
     const water = ev.lines.filter((l) => l.sku_code === "WATER").reduce((s, l) => s + l.expected_qty, 0);
     setWaterExpected(water > 0 ? water : null);
-    setWaterBoxes(water > 0 ? String(Math.floor(water / BOTTLES_PER_BOX)) : "");
-    setWaterLoose(water > 0 ? String(water % BOTTLES_PER_BOX) : "");
+    setWaterVerify(null);
+    setWaterBoxes("");
+    setWaterLoose("");
   }
 
   React.useEffect(() => {
@@ -120,11 +146,38 @@ export function OpenShiftForm({
   function addRow(flavor: Flavor) {
     setJuice((prev) => ({
       ...prev,
-      [flavor]: [...prev[flavor], { key: newKey(), batchId: "", qty: "", expected: null }],
+      [flavor]: [...prev[flavor], { key: newKey(), batchId: "", qty: "", expected: null, verify: null }],
     }));
   }
   function removeRow(flavor: Flavor, key: string) {
     setJuice((prev) => ({ ...prev, [flavor]: prev[flavor].filter((r) => r.key !== key) }));
+  }
+
+  // Checker ticks a packed row: "correct" accepts the packed count, "modify"
+  // clears qty so they must type the real number.
+  function setRowVerify(flavor: Flavor, key: string, verify: Verify) {
+    setJuice((prev) => ({
+      ...prev,
+      [flavor]: prev[flavor].map((r) =>
+        r.key === key
+          ? {
+              ...r,
+              verify,
+              qty: verify === "correct" ? String(r.expected ?? "") : verify === "modify" ? "" : r.qty,
+            }
+          : r,
+      ),
+    }));
+  }
+  function setWaterVerifyChoice(verify: Verify) {
+    setWaterVerify(verify);
+    if (verify === "correct" && waterExpected !== null) {
+      setWaterBoxes(String(Math.floor(waterExpected / BOTTLES_PER_BOX)));
+      setWaterLoose(String(waterExpected % BOTTLES_PER_BOX));
+    } else if (verify === "modify") {
+      setWaterBoxes("");
+      setWaterLoose("");
+    }
   }
 
   async function handleSubmit(ev: React.FormEvent) {
@@ -153,16 +206,33 @@ export function OpenShiftForm({
     for (const flavor of FLAVORS) {
       for (const r of juice[flavor]) {
         if (!r.batchId) continue;
+        // Packed rows must be ticked Correct or Modified before we accept them.
+        if (r.expected !== null && r.verify === null) {
+          setError(`Verify the packed ${FLAVOR_LABEL[flavor]} count (${batchLabel(flavor, r.batchId)}): tick Correct or Modify.`);
+          return;
+        }
         const qty = Math.floor(Number(r.qty) || 0);
         if (qty <= 0) {
-          setError(`Enter the number of ${FLAVOR_LABEL[flavor]} cans for the chosen batch (or clear that batch).`);
+          if (r.expected !== null && r.verify === "modify") {
+            setError(`Enter the actual ${FLAVOR_LABEL[flavor]} count for ${batchLabel(flavor, r.batchId)}.`);
+          } else {
+            setError(`Enter the number of ${FLAVOR_LABEL[flavor]} cans for the chosen batch (or clear that batch).`);
+          }
           return;
         }
         stock.push({ sku_code: flavor, batch_id: r.batchId, loaded_qty: qty, expected_qty: r.expected });
       }
     }
+    if (waterExpected !== null && waterVerify === null) {
+      setError("Verify the packed water count: tick Correct or Modify.");
+      return;
+    }
     if (waterTotal <= 0) {
-      setError("Enter how much water was loaded (boxes and/or loose bottles).");
+      setError(
+        waterExpected !== null && waterVerify === "modify"
+          ? "Enter the actual water count (boxes and/or loose bottles)."
+          : "Enter how much water was loaded (boxes and/or loose bottles).",
+      );
       return;
     }
     stock.push({ sku_code: "WATER", batch_id: null, loaded_qty: waterTotal, expected_qty: waterExpected });
@@ -338,68 +408,73 @@ export function OpenShiftForm({
                 <div className="text-sm font-semibold text-ink">
                   {SKU_EMOJI[flavor]} {FLAVOR_LABEL[flavor]}
                 </div>
-                {juice[flavor].map((row, idx) => {
-                  const mismatch =
-                    row.expected !== null && Math.floor(Number(row.qty) || 0) !== row.expected;
-                  return (
-                    <div key={row.key} className="space-y-0.5">
-                      <div className="flex items-center gap-2">
-                        <Select
-                          value={row.batchId}
-                          onChange={(e) => setRow(flavor, row.key, { batchId: e.target.value })}
-                          disabled={submitting || batchesBySku[flavor].length === 0}
-                          aria-label={`${FLAVOR_LABEL[flavor]} batch`}
-                          className="flex-1"
-                        >
-                          {batchesBySku[flavor].length === 0 ? (
-                            <option value="">No stock available</option>
-                          ) : (
-                            <>
-                              <option value="">— none —</option>
-                              {batchesBySku[flavor].map((b) => (
-                                <option key={b.batch_id} value={b.batch_id}>
-                                  {b.external_id} ({b.remaining} left)
-                                </option>
-                              ))}
-                            </>
-                          )}
-                        </Select>
-                        <div className="w-24 shrink-0">
-                          <NumberInput
-                            min="0"
-                            step="1"
-                            inputMode="numeric"
-                            placeholder="cans"
-                            value={row.qty}
-                            onChange={(e) => setRow(flavor, row.key, { qty: e.target.value })}
-                            disabled={submitting || !row.batchId}
-                            aria-label={`${FLAVOR_LABEL[flavor]} cans loaded`}
-                          />
-                        </div>
-                        {idx > 0 ? (
-                          <button
-                            type="button"
-                            onClick={() => removeRow(flavor, row.key)}
-                            disabled={submitting}
-                            className="text-inkSoft hover:text-coral p-1 shrink-0"
-                            aria-label="Remove batch"
-                          >
-                            <X className="w-4 h-4" />
-                          </button>
+                {juice[flavor].map((row, idx) =>
+                  row.expected !== null ? (
+                    // ── Packed row: figure locked, checker must verify.
+                    <VerifyRow
+                      key={row.key}
+                      label={`${batchLabel(flavor, row.batchId)} — packed ${row.expected} cans`}
+                      unit="cans"
+                      expected={row.expected}
+                      verify={row.verify}
+                      qty={row.qty}
+                      disabled={submitting}
+                      onCorrect={() => setRowVerify(flavor, row.key, "correct")}
+                      onModify={() => setRowVerify(flavor, row.key, "modify")}
+                      onQty={(v) => setRow(flavor, row.key, { qty: v })}
+                    />
+                  ) : (
+                    <div key={row.key} className="flex items-center gap-2">
+                      <Select
+                        value={row.batchId}
+                        onChange={(e) => setRow(flavor, row.key, { batchId: e.target.value })}
+                        disabled={submitting || batchesBySku[flavor].length === 0}
+                        aria-label={`${FLAVOR_LABEL[flavor]} batch`}
+                        className="flex-1"
+                      >
+                        {batchesBySku[flavor].length === 0 ? (
+                          <option value="">No stock available</option>
                         ) : (
-                          <span className="w-6 shrink-0" />
+                          <>
+                            <option value="">— none —</option>
+                            {batchesBySku[flavor].map((b) => (
+                              <option key={b.batch_id} value={b.batch_id}>
+                                {b.external_id} ({b.remaining} left)
+                              </option>
+                            ))}
+                          </>
                         )}
+                      </Select>
+                      <div className="w-24 shrink-0">
+                        <NumberInput
+                          min="0"
+                          step="1"
+                          inputMode="numeric"
+                          placeholder="cans"
+                          value={row.qty}
+                          onChange={(e) => setRow(flavor, row.key, { qty: e.target.value })}
+                          disabled={submitting || !row.batchId}
+                          aria-label={`${FLAVOR_LABEL[flavor]} cans loaded`}
+                        />
                       </div>
-                      {row.expected !== null ? (
-                        <div className={`text-[11px] text-right pr-8 ${mismatch ? "text-coral font-semibold" : "text-inkSoft"}`}>
-                          packed {row.expected}
-                          {mismatch ? " · doesn't match" : " ✓"}
-                        </div>
-                      ) : null}
+                      {idx > 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => removeRow(flavor, row.key)}
+                          disabled={submitting}
+                          className="text-inkSoft hover:text-coral p-1 shrink-0"
+                          aria-label="Remove batch"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      ) : (
+                        <span className="w-6 shrink-0" />
+                      )}
                     </div>
-                  );
-                })}
-                {batchesBySku[flavor].length > 1 ? (
+                  ),
+                )}
+                {/* Ad-hoc "add batch" only when not verifying a packed line. */}
+                {juice[flavor].every((r) => r.expected === null) && batchesBySku[flavor].length > 1 ? (
                   <button
                     type="button"
                     onClick={() => addRow(flavor)}
@@ -418,57 +493,109 @@ export function OpenShiftForm({
           <legend className="px-1 text-[10px] uppercase tracking-smallcaps font-semibold text-inkSoft">
             Water loaded
           </legend>
-          <div className="flex items-end gap-3 mt-1">
-            <div className="space-y-1">
-              <Label htmlFor="water_boxes" className="text-xs">
-                Boxes (×{BOTTLES_PER_BOX})
-              </Label>
-              <div className="w-24">
-                <NumberInput
-                  id="water_boxes"
-                  min="0"
-                  step="1"
-                  inputMode="numeric"
-                  placeholder="0"
-                  value={waterBoxes}
-                  onChange={(e) => setWaterBoxes(e.target.value)}
-                  disabled={submitting}
-                />
-              </div>
-            </div>
-            <div className="pb-2 text-inkSoft">+</div>
-            <div className="space-y-1">
-              <Label htmlFor="water_loose" className="text-xs">
-                Loose bottles
-              </Label>
-              <div className="w-24">
-                <NumberInput
-                  id="water_loose"
-                  min="0"
-                  step="1"
-                  inputMode="numeric"
-                  placeholder="0"
-                  value={waterLoose}
-                  onChange={(e) => setWaterLoose(e.target.value)}
-                  disabled={submitting}
-                />
-              </div>
-            </div>
-            <div className="pb-1.5 ml-auto text-sm">
-              <span className="text-inkSoft">= </span>
-              <span className="font-semibold text-ink">{waterTotal} bottles</span>
-            </div>
-          </div>
           {waterExpected !== null ? (
-            <div
-              className={`text-[11px] text-right mt-1 ${
-                waterTotal !== waterExpected ? "text-coral font-semibold" : "text-inkSoft"
-              }`}
-            >
-              packed {waterExpected} bottles
-              {waterTotal !== waterExpected ? " · doesn't match" : " ✓"}
+            <div className="mt-1 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-semibold text-ink">Packed {waterExpected} bottles</span>
+                <VerifyButtons
+                  verify={waterVerify}
+                  disabled={submitting}
+                  onCorrect={() => setWaterVerifyChoice("correct")}
+                  onModify={() => setWaterVerifyChoice("modify")}
+                />
+              </div>
+              {waterVerify === "correct" ? (
+                <p className="text-[11px] text-green font-medium">✓ Confirmed {waterExpected} bottles</p>
+              ) : null}
+              {waterVerify === "modify" ? (
+                <div className="flex items-end gap-3">
+                  <div className="space-y-1">
+                    <Label htmlFor="water_boxes" className="text-xs">
+                      Boxes (×{BOTTLES_PER_BOX})
+                    </Label>
+                    <div className="w-24">
+                      <NumberInput
+                        id="water_boxes"
+                        min="0"
+                        step="1"
+                        inputMode="numeric"
+                        placeholder="0"
+                        value={waterBoxes}
+                        onChange={(e) => setWaterBoxes(e.target.value)}
+                        disabled={submitting}
+                      />
+                    </div>
+                  </div>
+                  <div className="pb-2 text-inkSoft">+</div>
+                  <div className="space-y-1">
+                    <Label htmlFor="water_loose" className="text-xs">
+                      Loose bottles
+                    </Label>
+                    <div className="w-24">
+                      <NumberInput
+                        id="water_loose"
+                        min="0"
+                        step="1"
+                        inputMode="numeric"
+                        placeholder="0"
+                        value={waterLoose}
+                        onChange={(e) => setWaterLoose(e.target.value)}
+                        disabled={submitting}
+                      />
+                    </div>
+                  </div>
+                  <div className="pb-1.5 ml-auto text-sm">
+                    <span className="text-inkSoft">= </span>
+                    <span className={`font-semibold ${waterTotal !== waterExpected ? "text-coral" : "text-ink"}`}>
+                      {waterTotal} bottles
+                    </span>
+                  </div>
+                </div>
+              ) : null}
             </div>
-          ) : null}
+          ) : (
+            <div className="flex items-end gap-3 mt-1">
+              <div className="space-y-1">
+                <Label htmlFor="water_boxes" className="text-xs">
+                  Boxes (×{BOTTLES_PER_BOX})
+                </Label>
+                <div className="w-24">
+                  <NumberInput
+                    id="water_boxes"
+                    min="0"
+                    step="1"
+                    inputMode="numeric"
+                    placeholder="0"
+                    value={waterBoxes}
+                    onChange={(e) => setWaterBoxes(e.target.value)}
+                    disabled={submitting}
+                  />
+                </div>
+              </div>
+              <div className="pb-2 text-inkSoft">+</div>
+              <div className="space-y-1">
+                <Label htmlFor="water_loose" className="text-xs">
+                  Loose bottles
+                </Label>
+                <div className="w-24">
+                  <NumberInput
+                    id="water_loose"
+                    min="0"
+                    step="1"
+                    inputMode="numeric"
+                    placeholder="0"
+                    value={waterLoose}
+                    onChange={(e) => setWaterLoose(e.target.value)}
+                    disabled={submitting}
+                  />
+                </div>
+              </div>
+              <div className="pb-1.5 ml-auto text-sm">
+                <span className="text-inkSoft">= </span>
+                <span className="font-semibold text-ink">{waterTotal} bottles</span>
+              </div>
+            </div>
+          )}
         </fieldset>
 
         <div className="space-y-1">
@@ -498,5 +625,105 @@ export function OpenShiftForm({
         </Button>
       </div>
     </form>
+  );
+}
+
+// Correct / Modify toggle for a packed figure.
+function VerifyButtons({
+  verify,
+  disabled,
+  onCorrect,
+  onModify,
+}: {
+  verify: Verify;
+  disabled?: boolean;
+  onCorrect: () => void;
+  onModify: () => void;
+}) {
+  return (
+    <div className="flex items-center gap-1.5 shrink-0">
+      <button
+        type="button"
+        onClick={onCorrect}
+        disabled={disabled}
+        className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium transition ${
+          verify === "correct"
+            ? "border-green bg-greenBg text-green"
+            : "border-border text-inkSoft hover:border-green/50"
+        }`}
+      >
+        <Check className="w-3.5 h-3.5" /> Correct
+      </button>
+      <button
+        type="button"
+        onClick={onModify}
+        disabled={disabled}
+        className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium transition ${
+          verify === "modify"
+            ? "border-berry bg-berryBg text-berry"
+            : "border-border text-inkSoft hover:border-berry/50"
+        }`}
+      >
+        <Pencil className="w-3.5 h-3.5" /> Modify
+      </button>
+    </div>
+  );
+}
+
+// A single packed line: locked label + Correct/Modify + a corrected-count input
+// when modifying.
+function VerifyRow({
+  label,
+  unit,
+  expected,
+  verify,
+  qty,
+  disabled,
+  onCorrect,
+  onModify,
+  onQty,
+}: {
+  label: string;
+  unit: string;
+  expected: number;
+  verify: Verify;
+  qty: string;
+  disabled?: boolean;
+  onCorrect: () => void;
+  onModify: () => void;
+  onQty: (v: string) => void;
+}) {
+  return (
+    <div className="rounded-md border border-border bg-cream/30 px-3 py-2 space-y-1.5">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-sm text-ink">{label}</span>
+        <VerifyButtons verify={verify} disabled={disabled} onCorrect={onCorrect} onModify={onModify} />
+      </div>
+      {verify === "correct" ? (
+        <p className="text-[11px] text-green font-medium">
+          ✓ Confirmed {expected} {unit}
+        </p>
+      ) : null}
+      {verify === "modify" ? (
+        <div className="flex items-center gap-2">
+          <span className="text-[11px] text-inkSoft">Actual count:</span>
+          <div className="w-24">
+            <NumberInput
+              min="0"
+              step="1"
+              inputMode="numeric"
+              placeholder={unit}
+              value={qty}
+              onChange={(e) => onQty(e.target.value)}
+              disabled={disabled}
+              aria-label={`Actual ${label}`}
+            />
+          </div>
+          {qty && Math.floor(Number(qty) || 0) !== expected ? (
+            <span className="text-[11px] text-coral">was packed {expected}</span>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
   );
 }
