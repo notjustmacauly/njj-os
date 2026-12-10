@@ -108,6 +108,25 @@ export default async function PosSessionDetailPage({
 
   const txns = (txnsData ?? []) as TxnRow[];
 
+  const { data: reconData } = await supabase.rpc("pos_shift_reconciliation", {
+    p_shift_id: shift.id,
+  });
+  const recon = (reconData ?? []) as Array<{
+    sku_code: string;
+    loaded: number;
+    closing: number | null;
+    gone: number;
+    pos_sold: number;
+    staff_free: number;
+    variance: number;
+  }>;
+  const SKU_NAME: Record<string, string> = {
+    PCL: "Pineapple",
+    ACG: "Apple-Carrot",
+    WPM: "Watermelon",
+    WATER: "Water",
+  };
+
   const totals = txns.reduce(
     (acc, t) => {
       const total = Number(t.total ?? 0);
@@ -299,6 +318,55 @@ export default async function PosSessionDetailPage({
           </div>
         </div>
       </section>
+
+      {recon.length > 0 ? (
+        <section className="bg-white border border-border rounded-lg shadow-card p-5">
+          <h2 className="font-serif font-bold text-lg text-ink mb-3">Stock reconciliation</h2>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="bg-cream text-inkSoft">
+                <tr>
+                  <th className="text-left font-semibold px-3 py-2">Item</th>
+                  <th className="text-right font-semibold px-3 py-2">Loaded</th>
+                  <th className="text-right font-semibold px-3 py-2">Left</th>
+                  <th className="text-right font-semibold px-3 py-2">Gone</th>
+                  <th className="text-right font-semibold px-3 py-2">Sold (POS)</th>
+                  <th className="text-right font-semibold px-3 py-2">Diff</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {recon.map((r) => (
+                  <tr key={r.sku_code}>
+                    <td className="px-3 py-2 text-ink font-medium">
+                      {SKU_NAME[r.sku_code] ?? r.sku_code}
+                      {r.sku_code === "WATER" && r.staff_free > 0 ? (
+                        <span className="text-inkSoft text-xs"> · {r.staff_free} free to staff</span>
+                      ) : null}
+                    </td>
+                    <td className="px-3 py-2 text-right tabular-nums">{r.loaded}</td>
+                    <td className="px-3 py-2 text-right tabular-nums">{r.closing ?? "—"}</td>
+                    <td className="px-3 py-2 text-right tabular-nums">{r.gone}</td>
+                    <td className="px-3 py-2 text-right tabular-nums">{r.pos_sold}</td>
+                    <td
+                      className={`px-3 py-2 text-right tabular-nums font-semibold ${
+                        r.variance === 0 ? "text-emerald-700" : "text-coral"
+                      }`}
+                    >
+                      {r.variance > 0 ? "+" : ""}
+                      {r.variance}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="text-xs text-inkSoft mt-2">
+            &ldquo;Gone&rdquo; = loaded − counted-left. A non-zero &ldquo;Diff&rdquo; vs POS sales means
+            unrecorded give-aways, breakage, or a miscount. Cups come from the dispenser and aren&rsquo;t
+            part of the can count.
+          </p>
+        </section>
+      ) : null}
 
       {shift.notes ? (
         <section className="bg-cream/40 border border-border rounded-lg p-4">

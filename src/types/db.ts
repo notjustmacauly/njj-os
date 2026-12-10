@@ -2971,6 +2971,39 @@ export type Database = {
         }
         Relationships: []
       }
+      pos_shift_stock: {
+        Row: {
+          id: string
+          shift_id: string
+          sku_code: string
+          batch_id: string | null
+          loaded_qty: number
+          closing_qty: number | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          shift_id: string
+          sku_code: string
+          batch_id?: string | null
+          loaded_qty?: number
+          closing_qty?: number | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          shift_id?: string
+          sku_code?: string
+          batch_id?: string | null
+          loaded_qty?: number
+          closing_qty?: number | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       pos_shifts: {
         Row: {
           auto_closed_reason: string | null
@@ -5128,8 +5161,25 @@ export type Database = {
       }
       close_expired_pin_shifts: { Args: never; Returns: number }
       close_pos_shift: {
-        Args: { p_closing_cash: number; p_notes?: string; p_shift_id: string }
+        Args: {
+          p_closing_cash: number
+          p_notes?: string
+          p_shift_id: string
+          p_stock?: Json
+        }
         Returns: Json
+      }
+      pos_shift_reconciliation: {
+        Args: { p_shift_id: string }
+        Returns: {
+          sku_code: string
+          loaded: number
+          closing: number | null
+          gone: number
+          pos_sold: number
+          staff_free: number
+          variance: number
+        }[]
       }
       create_batch: {
         Args: {
@@ -5607,6 +5657,7 @@ export type Database = {
           p_opening_cash?: number
           p_shift_date?: string
           p_staff_name?: string
+          p_stock?: Json
         }
         Returns: string
       }

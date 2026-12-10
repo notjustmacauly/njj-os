@@ -15,7 +15,7 @@ import { CartItem as CartItemRow } from "./cart-item";
 import { CloseShiftDialog } from "./close-shift-dialog";
 import { CupFlavorPicker } from "./cup-flavor-picker";
 import { PaymentMethodToggle } from "./payment-method-toggle";
-import { SKU_EMOJI, type PaymentMethod } from "./pricing";
+import { FREEBIE_METHODS, SKU_EMOJI, type PaymentMethod } from "./pricing";
 import { ProductButton } from "./product-button";
 import { SessionSummary } from "./session-summary";
 import type {
@@ -124,7 +124,10 @@ export function ActivePosClient({
   }, [mobileCartOpen]);
 
   const subtotal = cart.reduce((s, it) => s + it.qty * it.unit_price, 0);
-  const discountNum = Math.max(0, Number(discount) || 0);
+  // "Staff" (and any freebie method) zeroes the sale: the whole subtotal is
+  // discounted off, so the total is ₱0 but stock is still deducted.
+  const isFreebie = paymentMethod !== null && FREEBIE_METHODS.includes(paymentMethod);
+  const discountNum = isFreebie ? subtotal : Math.max(0, Number(discount) || 0);
   const total = Math.max(0, subtotal - discountNum);
 
   const cashNum = cashTendered === "" ? null : Number(cashTendered);
@@ -438,7 +441,7 @@ export function ActivePosClient({
       return;
     }
 
-    toast.push(`✓ Charged ${formatPHP(total)}`, "success");
+    toast.push(isFreebie ? "✓ Given free (staff)" : `✓ Charged ${formatPHP(total)}`, "success");
     setCart([]);
     setDiscount("0");
     setCashTendered("");
@@ -521,24 +524,31 @@ export function ActivePosClient({
           <span className="text-inkSoft">Subtotal</span>
           <span className="font-mono">{formatPHP(subtotal)}</span>
         </div>
-        <div className="flex items-center justify-between gap-2">
-          <Label htmlFor={`${idPrefix}-discount`} className="text-inkSoft m-0">
-            Discount
-          </Label>
-          <div className="w-28">
-            <NumberInput
-              id={`${idPrefix}-discount`}
-              prefix="₱"
-              min="0"
-              step="1"
-              inputMode="numeric"
-              value={discount}
-              onChange={(e) => setDiscount(e.target.value)}
-              disabled={submitting}
-              className="h-9 text-right"
-            />
+        {isFreebie ? (
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="text-inkSoft">Staff freebie</span>
+            <span className="font-semibold text-emerald-700">−{formatPHP(subtotal)} (free)</span>
           </div>
-        </div>
+        ) : (
+          <div className="flex items-center justify-between gap-2">
+            <Label htmlFor={`${idPrefix}-discount`} className="text-inkSoft m-0">
+              Discount
+            </Label>
+            <div className="w-28">
+              <NumberInput
+                id={`${idPrefix}-discount`}
+                prefix="₱"
+                min="0"
+                step="1"
+                inputMode="numeric"
+                value={discount}
+                onChange={(e) => setDiscount(e.target.value)}
+                disabled={submitting}
+                className="h-9 text-right"
+              />
+            </div>
+          </div>
+        )}
         <div className="flex justify-between border-t border-border pt-2">
           <span className="font-semibold text-ink">Total</span>
           <span className="font-serif font-bold text-xl text-berry">
@@ -604,7 +614,7 @@ export function ActivePosClient({
         size="lg"
         className="mt-4 w-full min-h-[48px]"
       >
-        {submitting ? "Charging…" : `Charge ${formatPHP(total)} →`}
+        {submitting ? "Charging…" : isFreebie ? "Give free (staff) →" : `Charge ${formatPHP(total)} →`}
       </Button>
     </>
   );
