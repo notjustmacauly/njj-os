@@ -44,6 +44,7 @@ export function NewReimbursementForm({
   const [category, setCategory] = React.useState<string>(FINANCE_CATEGORIES[0]);
   const [description, setDescription] = React.useState("");
   const [amount, setAmount] = React.useState("");
+  const [receiptNo, setReceiptNo] = React.useState("");
   const [receiptUrl, setReceiptUrl] = React.useState("");
   const [notes, setNotes] = React.useState("");
   const [submitting, setSubmitting] = React.useState(false);
@@ -87,6 +88,7 @@ export function NewReimbursementForm({
       p_requested_by_name: requestedByName,
       p_purchase_date: originalDate || null,
       p_paid_to: paidTo.trim() || null,
+      p_receipt_no: receiptNo.trim() || null,
     });
     setSubmitting(false);
 
@@ -230,17 +232,32 @@ export function NewReimbursementForm({
         />
       </div>
 
-      <div className="space-y-1">
-        <Label htmlFor="rb_receipt">Receipt URL</Label>
-        <Input
-          id="rb_receipt"
-          type="url"
-          value={receiptUrl}
-          onChange={(e) => setReceiptUrl(e.target.value)}
-          placeholder="optional — paste a link"
-          disabled={submitting}
-        />
+      <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-1">
+          <Label htmlFor="rb_receipt_no">Receipt number</Label>
+          <Input
+            id="rb_receipt_no"
+            value={receiptNo}
+            onChange={(e) => setReceiptNo(e.target.value)}
+            placeholder="OR # on the physical receipt"
+            disabled={submitting}
+          />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="rb_receipt">Receipt photo / URL</Label>
+          <Input
+            id="rb_receipt"
+            type="url"
+            value={receiptUrl}
+            onChange={(e) => setReceiptUrl(e.target.value)}
+            placeholder="optional — paste a link"
+            disabled={submitting}
+          />
+        </div>
       </div>
+      <p className="text-[11px] text-inkSoft -mt-3">
+        Enter the printed receipt number, a link to a photo, or both.
+      </p>
 
       <div className="space-y-1">
         <Label htmlFor="rb_notes">Notes</Label>

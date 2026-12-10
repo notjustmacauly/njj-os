@@ -27,6 +27,7 @@ export type PaymentDetail = {
   purpose: string;
   payee: string | null;
   paid_to: string | null;
+  receipt_no: string | null;
   category: string | null;
   amount: number | string;
   account_code: string | null;
@@ -371,6 +372,7 @@ export function PaymentDetailClient({
           {payment.type === "reimbursement" && payment.paid_to ? (
             <Row label="Paid to (store / supplier)" value={payment.paid_to} />
           ) : null}
+          {payment.receipt_no ? <Row label="Receipt #" value={payment.receipt_no} /> : null}
           {!isTransfer && payeeAccount ? (
             <WhereToPay initial={payeeAccount} canEdit={canEditPayees} />
           ) : null}

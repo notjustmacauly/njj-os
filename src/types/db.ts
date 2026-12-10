@@ -2509,6 +2509,7 @@ export type Database = {
           paid_date: string | null
           paid_to: string | null
           payee: string | null
+          receipt_no: string | null
           purchase_date: string | null
           purpose: string
           requested_by_name: string | null
@@ -2542,6 +2543,7 @@ export type Database = {
           payee?: string | null
           purchase_date?: string | null
           purpose: string
+          receipt_no?: string | null
           requested_by_name?: string | null
           requested_by_user_id?: string | null
           status?: Database["public"]["Enums"]["payment_request_status"]
@@ -2573,6 +2575,7 @@ export type Database = {
           payee?: string | null
           purchase_date?: string | null
           purpose?: string
+          receipt_no?: string | null
           requested_by_name?: string | null
           requested_by_user_id?: string | null
           status?: Database["public"]["Enums"]["payment_request_status"]
@@ -5410,6 +5413,7 @@ export type Database = {
           p_payee?: string
           p_purchase_date?: string
           p_purpose: string
+          p_receipt_no?: string
           p_requested_by_name?: string
           p_transfer_to_account_code?: string
           p_type?: string
