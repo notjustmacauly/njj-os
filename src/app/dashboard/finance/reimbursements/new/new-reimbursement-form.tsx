@@ -4,6 +4,7 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
+import { Combobox } from "@/components/ui/combobox";
 import { DateInput } from "@/components/ui/date-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,6 +14,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/toast";
 import { formatPHP } from "@/lib/utils";
 import { FINANCE_CATEGORIES } from "../../categories";
+import { usePayees } from "../../use-payees";
 
 function todayIso(): string {
   return new Date().toISOString().slice(0, 10);
@@ -29,6 +31,7 @@ export function NewReimbursementForm({
 }) {
   const router = useRouter();
   const toast = useToast();
+  const { options: payeeOptions, remember: rememberPayee } = usePayees();
 
   // Default to "Other" if the team list is empty (e.g. fresh install before
   // anyone is seeded into team_members).
@@ -93,6 +96,9 @@ export function NewReimbursementForm({
       return;
     }
 
+    // Best-effort: grow the supplier directory with a newly typed "Paid to".
+    if (paidTo.trim()) void rememberPayee(paidTo.trim());
+
     toast.push("Reimbursement request submitted", "success");
     router.push("/dashboard/finance/reimbursements");
     router.refresh();
@@ -151,12 +157,15 @@ export function NewReimbursementForm({
 
       <div className="space-y-1">
         <Label htmlFor="rb_paid_to">Paid to (store / supplier)</Label>
-        <Input
-          id="rb_paid_to"
+        <Combobox
           value={paidTo}
-          onChange={(e) => setPaidTo(e.target.value)}
-          placeholder="e.g. SM Supermarket, Puregold"
+          onChange={setPaidTo}
+          options={payeeOptions}
+          creatable
           disabled={submitting}
+          ariaLabel="Paid to (store / supplier)"
+          placeholder="Pick a supplier or type a new one"
+          emptyMessage="No saved suppliers yet — just type the name"
         />
         <p className="text-[11px] text-inkSoft">
           Who {finalPayee || "the person"} actually paid — this becomes the vendor on the expense.
