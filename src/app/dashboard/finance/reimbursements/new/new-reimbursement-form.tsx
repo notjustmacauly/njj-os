@@ -36,6 +36,7 @@ export function NewReimbursementForm({
     teamMembers[0]?.display_name ?? "Other",
   );
   const [otherName, setOtherName] = React.useState("");
+  const [paidTo, setPaidTo] = React.useState("");
   const [originalDate, setOriginalDate] = React.useState(todayIso());
   const [category, setCategory] = React.useState<string>(FINANCE_CATEGORIES[0]);
   const [description, setDescription] = React.useState("");
@@ -82,6 +83,7 @@ export function NewReimbursementForm({
       p_notes: notesBlock || null,
       p_requested_by_name: requestedByName,
       p_purchase_date: originalDate || null,
+      p_paid_to: paidTo.trim() || null,
     });
     setSubmitting(false);
 
@@ -145,6 +147,21 @@ export function NewReimbursementForm({
             </div>
           );
         })()}
+      </div>
+
+      <div className="space-y-1">
+        <Label htmlFor="rb_paid_to">Paid to (store / supplier)</Label>
+        <Input
+          id="rb_paid_to"
+          value={paidTo}
+          onChange={(e) => setPaidTo(e.target.value)}
+          placeholder="e.g. SM Supermarket, Puregold"
+          disabled={submitting}
+        />
+        <p className="text-[11px] text-inkSoft">
+          Who {finalPayee || "the person"} actually paid — this becomes the vendor on the expense.
+          Leave blank to use the person&rsquo;s name.
+        </p>
       </div>
 
       <div className="grid grid-cols-2 gap-3">

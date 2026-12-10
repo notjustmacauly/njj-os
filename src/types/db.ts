@@ -2507,6 +2507,7 @@ export type Database = {
           paid_at: string | null
           paid_by_user_id: string | null
           paid_date: string | null
+          paid_to: string | null
           payee: string | null
           purchase_date: string | null
           purpose: string
@@ -2537,6 +2538,7 @@ export type Database = {
           paid_at?: string | null
           paid_by_user_id?: string | null
           paid_date?: string | null
+          paid_to?: string | null
           payee?: string | null
           purchase_date?: string | null
           purpose: string
@@ -2567,6 +2569,7 @@ export type Database = {
           paid_at?: string | null
           paid_by_user_id?: string | null
           paid_date?: string | null
+          paid_to?: string | null
           payee?: string | null
           purchase_date?: string | null
           purpose?: string
@@ -5403,6 +5406,7 @@ export type Database = {
           p_category?: string
           p_idempotency_key: string
           p_notes?: string
+          p_paid_to?: string
           p_payee?: string
           p_purchase_date?: string
           p_purpose: string
