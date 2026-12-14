@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/toast";
 import { cn, formatPHP } from "@/lib/utils";
 import { SKU_EMOJI } from "./pricing";
+import { BOTTLES_PER_BOX } from "./stock-config";
 
 const SKU_NAME: Record<string, string> = {
   PCL: "Pineapple",
@@ -39,6 +40,7 @@ export function CloseShiftDialog({
   shiftId,
   expectedCash,
   forceClose = false,
+  onFixFlavor,
 }: {
   open: boolean;
   onClose: () => void;
@@ -46,6 +48,8 @@ export function CloseShiftDialog({
   expectedCash: number;
   /** When true, calls force_close_pos_shift (admin only) instead of close_pos_shift. */
   forceClose?: boolean;
+  /** Opens the "change a sold flavor" dialog (shown when the can count is off). */
+  onFixFlavor?: () => void;
 }) {
   const router = useRouter();
   const toast = useToast();
@@ -57,6 +61,9 @@ export function CloseShiftDialog({
 
   const [lines, setLines] = React.useState<StockLine[]>([]);
   const [remaining, setRemaining] = React.useState<Record<string, string>>({});
+  // Water is counted as full boxes + loose bottles (like at open); the total
+  // is written into `remaining` for that line.
+  const [waterParts, setWaterParts] = React.useState<Record<string, { boxes: string; loose: string }>>({});
   const [soldBySku, setSoldBySku] = React.useState<Record<string, number>>({});
   const [loadingStock, setLoadingStock] = React.useState(false);
 
@@ -66,6 +73,7 @@ export function CloseShiftDialog({
     setNotes("");
     setError(null);
     setRemaining({});
+    setWaterParts({});
     if (forceClose) {
       setLines([]);
       return;
@@ -158,6 +166,19 @@ export function CloseShiftDialog({
   const allCounted = lines.length === 0 || lines.every((l) => remaining[l.id] !== undefined && remaining[l.id] !== "");
   const hasStockVariance = recon.some((r) => r.variance !== 0);
   const needsReason = !forceClose && lines.length > 0 && hasStockVariance;
+
+  function setWaterPart(lineId: string, part: "boxes" | "loose", value: string) {
+    const cur = { ...(waterParts[lineId] ?? { boxes: "", loose: "" }), [part]: value };
+    const total =
+      cur.boxes === "" && cur.loose === ""
+        ? ""
+        : String(
+            Math.max(0, Math.floor(Number(cur.boxes) || 0)) * BOTTLES_PER_BOX +
+              Math.max(0, Math.floor(Number(cur.loose) || 0)),
+          );
+    setWaterParts((prev) => ({ ...prev, [lineId]: cur }));
+    setRemaining((r) => ({ ...r, [lineId]: total }));
+  }
 
   async function handleSubmit() {
     if (submitting) return;
@@ -273,7 +294,54 @@ export function CloseShiftDialog({
               Stock left (count what&rsquo;s unsold)
             </div>
             <div className="space-y-1.5">
-              {lines.map((l) => (
+              {lines.map((l) =>
+                l.sku_code === "WATER" ? (
+                  <div key={l.id} className="space-y-1 pt-1">
+                    <span className="block text-sm text-ink">
+                      {l.label}
+                      <span className="text-inkSoft"> · loaded {l.loaded_qty}</span>
+                    </span>
+                    <div className="flex items-end gap-2">
+                      <div className="space-y-0.5">
+                        <span className="block text-[11px] text-inkSoft">Boxes (×{BOTTLES_PER_BOX})</span>
+                        <div className="w-20">
+                          <NumberInput
+                            min="0"
+                            step="1"
+                            inputMode="numeric"
+                            placeholder="0"
+                            value={waterParts[l.id]?.boxes ?? ""}
+                            onChange={(e) => setWaterPart(l.id, "boxes", e.target.value)}
+                            disabled={submitting}
+                            aria-label="Full water boxes left"
+                          />
+                        </div>
+                      </div>
+                      <div className="pb-2 text-inkSoft">+</div>
+                      <div className="space-y-0.5">
+                        <span className="block text-[11px] text-inkSoft">Loose bottles</span>
+                        <div className="w-20">
+                          <NumberInput
+                            min="0"
+                            step="1"
+                            inputMode="numeric"
+                            placeholder="0"
+                            value={waterParts[l.id]?.loose ?? ""}
+                            onChange={(e) => setWaterPart(l.id, "loose", e.target.value)}
+                            disabled={submitting}
+                            aria-label="Loose water bottles left"
+                          />
+                        </div>
+                      </div>
+                      <div className="pb-1.5 ml-auto text-sm">
+                        <span className="text-inkSoft">= </span>
+                        <span className="font-semibold text-ink">
+                          {remaining[l.id] === undefined || remaining[l.id] === "" ? "—" : remaining[l.id]} left
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
                 <div key={l.id} className="flex items-center gap-2">
                   <span className="flex-1 text-sm text-ink">
                     {l.sku_code !== "WATER" ? `${SKU_EMOJI[l.sku_code] ?? ""} ` : ""}
@@ -293,7 +361,8 @@ export function CloseShiftDialog({
                     />
                   </div>
                 </div>
-              ))}
+              ),
+              )}
             </div>
 
             {/* Reconciliation: physically gone vs what the POS recorded sold. */}
@@ -336,6 +405,19 @@ export function CloseShiftDialog({
               <p className="text-xs text-coral">
                 A non-zero diff means more (or fewer) went missing than the POS recorded. Add a note
                 below before closing.
+                {onFixFlavor && recon.some((r) => r.sku !== "WATER" && r.variance !== 0) ? (
+                  <>
+                    {" "}
+                    Did a customer swap flavors?{" "}
+                    <button
+                      type="button"
+                      onClick={onFixFlavor}
+                      className="font-semibold underline underline-offset-2"
+                    >
+                      Change a sold flavor
+                    </button>
+                  </>
+                ) : null}
               </p>
             ) : null}
           </div>

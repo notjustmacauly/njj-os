@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronUp, History, ShoppingCart, Trash2, X } from "lucide-react";
+import { ChevronUp, History, Repeat, ShoppingCart, Trash2, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -14,6 +14,7 @@ import { BundlePicker } from "./bundle-picker";
 import { CartItem as CartItemRow } from "./cart-item";
 import { CloseShiftDialog } from "./close-shift-dialog";
 import { CupFlavorPicker } from "./cup-flavor-picker";
+import { FlavorSwapDialog } from "./flavor-swap-dialog";
 import { PaymentMethodToggle } from "./payment-method-toggle";
 import { FREEBIE_METHODS, SKU_EMOJI, type PaymentMethod } from "./pricing";
 import { ProductButton } from "./product-button";
@@ -93,6 +94,7 @@ export function ActivePosClient({
   const [idempotencyKey, setIdempotencyKey] = React.useState(() => crypto.randomUUID());
   const [submitting, setSubmitting] = React.useState(false);
   const [showCloseDialog, setShowCloseDialog] = React.useState(false);
+  const [showFlavorSwap, setShowFlavorSwap] = React.useState(false);
   const [cashOnHand, setCashOnHand] = React.useState<number>(Number(shift.opening_cash ?? 0));
   const [mobileCartOpen, setMobileCartOpen] = React.useState(false);
 
@@ -644,6 +646,10 @@ export function ActivePosClient({
               Past shifts
             </Link>
           ) : null}
+          <Button variant="ghost" size="sm" onClick={() => setShowFlavorSwap(true)}>
+            <Repeat className="w-3.5 h-3.5" />
+            Change flavor
+          </Button>
           <Button
             variant="berryGhost"
             size="sm"
@@ -807,6 +813,17 @@ export function ActivePosClient({
         onClose={() => setShowCloseDialog(false)}
         shiftId={shift.id}
         expectedCash={cashOnHand}
+        onFixFlavor={() => {
+          setShowCloseDialog(false);
+          setShowFlavorSwap(true);
+        }}
+      />
+
+      <FlavorSwapDialog
+        open={showFlavorSwap}
+        onClose={() => setShowFlavorSwap(false)}
+        shiftId={shift.id}
+        batchesBySku={batchesBySku}
       />
 
       {/* Mobile portrait: sticky cart-summary bar that opens a bottom drawer.
