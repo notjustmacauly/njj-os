@@ -378,6 +378,7 @@ type CupRow = {
   cup_cost: number | string;
   lid_cost: number | string;
   juice_cost: number | string;
+  ice_cost: number | string;
 };
 
 const SIZE_LABEL: Record<string, string> = { sm: "Small (12oz)", lg: "Large (16oz)" };
@@ -406,15 +407,16 @@ async function CupsView({
   // Aggregate per size for the year.
   const bySize = new Map<
     string,
-    { units: number; revenue: number; cup: number; lid: number; juice: number }
+    { units: number; revenue: number; cup: number; lid: number; juice: number; ice: number }
   >();
   for (const r of rows) {
-    const agg = bySize.get(r.size) ?? { units: 0, revenue: 0, cup: 0, lid: 0, juice: 0 };
+    const agg = bySize.get(r.size) ?? { units: 0, revenue: 0, cup: 0, lid: 0, juice: 0, ice: 0 };
     agg.units += n(r.units);
     agg.revenue += n(r.revenue);
     agg.cup += n(r.cup_cost);
     agg.lid += n(r.lid_cost);
     agg.juice += n(r.juice_cost);
+    agg.ice += n(r.ice_cost);
     bySize.set(r.size, agg);
   }
 
@@ -424,7 +426,7 @@ async function CupsView({
       const a = bySize.get(s)!;
       t.units += a.units;
       t.revenue += a.revenue;
-      t.cogs += a.cup + a.lid + a.juice;
+      t.cogs += a.cup + a.lid + a.juice + a.ice;
       return t;
     },
     { units: 0, revenue: 0, cogs: 0 },
@@ -437,7 +439,7 @@ async function CupsView({
       <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
         <KpiCard label={`Cups sold · ${year}`} value={totals.units.toLocaleString()} accent="peri" sub="Small + Large" />
         <KpiCard label="Cup revenue" value={formatPHP(totals.revenue)} accent="green" sub="POS cup sales" />
-        <KpiCard label="Cup COGS" value={formatPHP(totals.cogs)} accent="coral" sub="cup + lid + juice" />
+        <KpiCard label="Cup COGS" value={formatPHP(totals.cogs)} accent="coral" sub="cup + lid + juice + ice" />
         <KpiCard label="Gross profit" value={formatPHP(tGross)} accent={tGross >= 0 ? "berry" : "coral"} sub={`${tMargin}% margin`} />
       </div>
 
@@ -451,6 +453,7 @@ async function CupsView({
               <th className="px-4 py-2 font-semibold text-right">Cup</th>
               <th className="px-4 py-2 font-semibold text-right">Lid</th>
               <th className="px-4 py-2 font-semibold text-right">Juice</th>
+              <th className="px-4 py-2 font-semibold text-right">Ice</th>
               <th className="px-4 py-2 font-semibold text-right">COGS</th>
               <th className="px-4 py-2 font-semibold text-right">Gross</th>
               <th className="px-4 py-2 font-semibold text-right">Margin</th>
@@ -459,7 +462,7 @@ async function CupsView({
           <tbody>
             {sizes.map((s) => {
               const a = bySize.get(s)!;
-              const cogs = a.cup + a.lid + a.juice;
+              const cogs = a.cup + a.lid + a.juice + a.ice;
               const gross = a.revenue - cogs;
               const margin = a.revenue > 0 ? Math.round((gross / a.revenue) * 1000) / 10 : null;
               const perUnit = a.units > 0 ? gross / a.units : null;
@@ -476,6 +479,7 @@ async function CupsView({
                   <td className="px-4 py-2.5 text-right font-mono tabular-nums text-inkSoft">{formatPHP(a.cup)}</td>
                   <td className="px-4 py-2.5 text-right font-mono tabular-nums text-inkSoft">{formatPHP(a.lid)}</td>
                   <td className="px-4 py-2.5 text-right font-mono tabular-nums text-inkSoft">{formatPHP(a.juice)}</td>
+                  <td className="px-4 py-2.5 text-right font-mono tabular-nums text-inkSoft">{formatPHP(a.ice)}</td>
                   <td className="px-4 py-2.5 text-right font-mono tabular-nums text-coral">{formatPHP(cogs)}</td>
                   <td className="px-4 py-2.5 text-right font-mono tabular-nums font-semibold">{formatPHP(gross)}</td>
                   <td className="px-4 py-2.5 text-right font-mono tabular-nums text-inkSoft">{margin != null ? `${margin}%` : "—"}</td>
@@ -488,7 +492,7 @@ async function CupsView({
               <td className="px-4 py-2.5">Total</td>
               <td className="px-4 py-2.5 text-right font-mono tabular-nums">{totals.units.toLocaleString()}</td>
               <td className="px-4 py-2.5 text-right font-mono tabular-nums text-leaf">{formatPHP(totals.revenue)}</td>
-              <td className="px-4 py-2.5 text-right font-mono tabular-nums" colSpan={3}></td>
+              <td className="px-4 py-2.5 text-right font-mono tabular-nums" colSpan={4}></td>
               <td className="px-4 py-2.5 text-right font-mono tabular-nums text-coral">{formatPHP(totals.cogs)}</td>
               <td className="px-4 py-2.5 text-right font-mono tabular-nums">{formatPHP(tGross)}</td>
               <td className="px-4 py-2.5 text-right font-mono tabular-nums text-inkSoft">{tMargin}%</td>
@@ -498,7 +502,8 @@ async function CupsView({
       </div>
       <p className="text-[11px] text-inkSoft px-1">
         Juice is valued at its weighted-average produced cost per ml (from batch leftovers);
-        cups &amp; lids at their weighted-average purchase cost. Small uses 140&nbsp;ml juice, Large 200&nbsp;ml.
+        cups, lids &amp; ice at their weighted-average purchase cost. Ice grams per cup are set in the
+        POS cup recipe (0 until you set them).
       </p>
     </>
   );

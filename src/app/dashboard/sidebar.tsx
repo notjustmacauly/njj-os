@@ -41,7 +41,7 @@ type NavItem = {
   roles: readonly Role[];
   // For the finance tabs, whose sub-pages don't share the href prefix, mark
   // which finance group owns the tab so it stays highlighted across them.
-  financeGroup?: "billing" | "financials" | "spending" | "payroll";
+  financeGroup?: "billing" | "financials" | "spending" | "payroll" | "pos";
   // Extra path prefixes that should also highlight this item.
   alsoActive?: string[];
 };
@@ -53,6 +53,7 @@ function financeGroupForPath(pathname: string): NavItem["financeGroup"] | null {
   if (inAny("/dashboard/finance/billing", "/dashboard/finance/receivables", "/dashboard/finance/bills")) return "billing";
   if (inAny("/dashboard/finance/expenses", "/dashboard/finance/payments", "/dashboard/finance/reimbursements", "/dashboard/finance/payees")) return "spending";
   if (inAny("/dashboard/finance/payroll")) return "payroll";
+  if (inAny("/dashboard/finance/pos")) return "pos";
   if (pathname === "/dashboard/finance" || inAny("/dashboard/finance/reports", "/dashboard/finance/revenue", "/dashboard/finance/accounts")) return "financials";
   return null;
 }
@@ -106,6 +107,8 @@ const SECTIONS: Section[] = [
       { href: "/dashboard/finance/billing", label: "Billing", icon: ReceiptText, roles: ["owner", "partner", "manager"], financeGroup: "billing" },
       // Financials — overview, reports, revenue, accounts. Owner only.
       { href: "/dashboard/finance", label: "Financials", icon: Wallet, roles: ["owner"], financeGroup: "financials" },
+      // POS — per-shift & event profitability. Owner + partner (sensitive COGS/margins).
+      { href: "/dashboard/finance/pos", label: "POS", icon: ShoppingCart, roles: ["owner", "partner"], financeGroup: "pos" },
       // Spending — expenses, payments, reimbursements, payees. Manager+ land on
       // expenses; staff land on reimbursements (their only allowed page).
       { href: "/dashboard/finance/expenses", label: "Spending", icon: Banknote, roles: ["owner", "partner", "manager"], financeGroup: "spending" },

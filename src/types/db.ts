@@ -764,6 +764,8 @@ export type Database = {
         Row: {
           cup_code: string
           juice_ml: number
+          ice_code: string | null
+          ice_g: number
           lid_code: string
           size: string
           updated_at: string
@@ -771,6 +773,8 @@ export type Database = {
         Insert: {
           cup_code: string
           juice_ml?: number
+          ice_code?: string | null
+          ice_g?: number
           lid_code: string
           size: string
           updated_at?: string
@@ -778,6 +782,8 @@ export type Database = {
         Update: {
           cup_code?: string
           juice_ml?: number
+          ice_code?: string | null
+          ice_g?: number
           lid_code?: string
           size?: string
           updated_at?: string
@@ -5257,6 +5263,88 @@ export type Database = {
           variance: number
         }[]
       }
+      pos_shift_pnl: {
+        Args: { p_shift_id: string }
+        Returns: {
+          line_group: string
+          item_type: string
+          sku_code: string | null
+          batch_external_id: string | null
+          qty: number
+          gross_revenue: number
+          discount: number
+          net_revenue: number
+          unit_cost: number
+          cogs: number
+          profit: number
+          margin: number | null
+        }[]
+      }
+      pos_shift_list: {
+        Args: { p_from: string; p_to: string }
+        Returns: {
+          shift_id: string
+          external_id: string | null
+          shift_date: string
+          event_name: string | null
+          staff_name: string | null
+          closed: boolean
+          txn_count: number
+          gross_revenue: number
+          discount: number
+          net_revenue: number
+          cogs: number
+          profit: number
+          margin: number | null
+          opening_cash: number | null
+          closing_cash: number | null
+          cash_sales: number
+          expected_cash: number | null
+          cash_variance: number | null
+        }[]
+      }
+      pos_product_pnl: {
+        Args: { p_from: string; p_to: string }
+        Returns: {
+          line_group: string
+          item_type: string
+          sku_code: string | null
+          batch_external_id: string | null
+          qty: number
+          net_revenue: number
+          cogs: number
+          profit: number
+          margin: number | null
+          unit_cost: number
+        }[]
+      }
+      pos_payment_pnl: {
+        Args: { p_from: string; p_to: string }
+        Returns: {
+          payment_method: string
+          txn_count: number
+          qty: number
+          gross_revenue: number
+          discount: number
+          net_revenue: number
+          cogs: number
+        }[]
+      }
+      pos_event_pnl: {
+        Args: { p_from: string; p_to: string }
+        Returns: {
+          event_id: string | null
+          event_name: string
+          shift_count: number
+          txn_count: number
+          net_revenue: number
+          cogs: number
+          profit: number
+          margin: number | null
+          first_date: string
+          last_date: string
+        }[]
+      }
       create_batch: {
         Args: {
           p_batch_date?: string
@@ -5834,6 +5922,7 @@ export type Database = {
         Returns: {
           cup_cost: number
           juice_cost: number
+          ice_cost: number
           lid_cost: number
           month: string
           revenue: number

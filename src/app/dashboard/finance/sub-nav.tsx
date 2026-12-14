@@ -23,6 +23,7 @@ const ITEMS: Item[] = [
   { href: "/dashboard/finance/reports", label: "Reports", roles: ["owner"], group: "financials" },
   { href: "/dashboard/finance/revenue", label: "Revenue", roles: ["owner"], group: "financials" },
   { href: "/dashboard/finance/accounts", label: "Accounts", roles: ["owner"], group: "financials" },
+  { href: "/dashboard/finance/pos", label: "POS", roles: ["owner", "partner"], group: "financials" },
 
   // Spending — money out. Staff see Reimbursements only.
   { href: "/dashboard/finance/expenses", label: "Expenses", roles: ["owner", "partner", "manager"], group: "spending" },
