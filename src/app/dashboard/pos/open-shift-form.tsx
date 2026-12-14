@@ -21,6 +21,9 @@ import type { BatchOption } from "./types";
 // packed count, "modify" means they're typing the real count into `qty`).
 type Verify = "correct" | "modify" | null;
 type JuiceRow = { key: string; batchId: string; qty: string; expected: number | null; verify: Verify };
+type IceRow = { key: string; kg: string; bags: string; cost: string };
+
+const ICE_BAG_KG = ["10", "6", "5"] as const;
 
 function newKey(): string {
   return Math.random().toString(36).slice(2);
@@ -71,6 +74,11 @@ export function OpenShiftForm({
   const [waterBoxes, setWaterBoxes] = React.useState("");
   const [waterLoose, setWaterLoose] = React.useState("");
   const [waterVerify, setWaterVerify] = React.useState<Verify>(null);
+
+  // Ice bought for the event (bag size + bags + typed cost). Creates an ICE
+  // inventory lot + a general payment on open.
+  const [iceRows, setIceRows] = React.useState<IceRow[]>([{ key: newKey(), kg: "10", bags: "", cost: "" }]);
+  const [iceSupplier, setIceSupplier] = React.useState("");
 
   // Batch external-id lookup, so a locked packed row can show which batch.
   const batchLabel = React.useCallback(
@@ -136,6 +144,22 @@ export function OpenShiftForm({
   const waterTotal =
     Math.max(0, Math.floor(Number(waterBoxes) || 0)) * BOTTLES_PER_BOX +
     Math.max(0, Math.floor(Number(waterLoose) || 0));
+
+  const iceTotalKg = iceRows.reduce(
+    (s, r) => s + Math.max(0, Number(r.kg) || 0) * Math.max(0, Number(r.bags) || 0),
+    0,
+  );
+  const iceTotalCost = iceRows.reduce((s, r) => s + Math.max(0, Number(r.cost) || 0), 0);
+
+  function setIceRow(key: string, patch: Partial<IceRow>) {
+    setIceRows((prev) => prev.map((r) => (r.key === key ? { ...r, ...patch } : r)));
+  }
+  function addIceRow() {
+    setIceRows((prev) => [...prev, { key: newKey(), kg: "10", bags: "", cost: "" }]);
+  }
+  function removeIceRow(key: string) {
+    setIceRows((prev) => (prev.length <= 1 ? prev : prev.filter((r) => r.key !== key)));
+  }
 
   function setRow(flavor: Flavor, key: string, patch: Partial<JuiceRow>) {
     setJuice((prev) => ({
@@ -262,6 +286,24 @@ export function OpenShiftForm({
       setError("Shift not created.");
       return;
     }
+
+    // Record any ice bought for the event: adds an ICE inventory lot and raises
+    // a general payment for the spend. The shift is already open, so a failure
+    // here is a warning, not a hard stop.
+    const ice = iceRows
+      .map((r) => ({ kg: Number(r.kg) || 0, bags: Math.floor(Number(r.bags) || 0), cost: Number(r.cost) || 0 }))
+      .filter((r) => r.kg > 0 && r.bags > 0);
+    if (ice.length > 0) {
+      const { error: iceErr } = await supabase.rpc("record_pos_ice", {
+        p_shift_id: data as unknown as string,
+        p_ice: ice,
+        p_supplier: iceSupplier.trim() || null,
+      });
+      if (iceErr) {
+        toast.push(`Shift opened, but ice wasn't recorded: ${iceErr.message}`, "error");
+      }
+    }
+
     toast.push("Shift opened", "success");
     router.refresh();
   }
@@ -596,6 +638,106 @@ export function OpenShiftForm({
               </div>
             </div>
           )}
+        </fieldset>
+
+        <fieldset className="border border-border rounded-md px-4 py-3">
+          <legend className="px-1 text-[10px] uppercase tracking-smallcaps font-semibold text-inkSoft">
+            Ice bought (optional)
+          </legend>
+          <p className="text-[11px] text-inkSoft mt-1 mb-2">
+            Pick the bag size, how many bags, and what you paid. This stocks ice into inventory and
+            raises a payment request for owner/partner to approve.
+          </p>
+          <div className="space-y-2">
+            {iceRows.map((row, idx) => (
+              <div key={row.key} className="flex items-end gap-2">
+                <div className="space-y-1">
+                  <Label className="text-xs">Bag</Label>
+                  <Select
+                    value={row.kg}
+                    onChange={(e) => setIceRow(row.key, { kg: e.target.value })}
+                    disabled={submitting}
+                    aria-label="Ice bag size"
+                    className="w-24"
+                  >
+                    {ICE_BAG_KG.map((kg) => (
+                      <option key={kg} value={kg}>
+                        {kg} kg
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-xs">Bags</Label>
+                  <div className="w-20">
+                    <NumberInput
+                      min="0"
+                      step="1"
+                      inputMode="numeric"
+                      placeholder="0"
+                      value={row.bags}
+                      onChange={(e) => setIceRow(row.key, { bags: e.target.value })}
+                      disabled={submitting}
+                      aria-label="Number of ice bags"
+                    />
+                  </div>
+                </div>
+                <div className="space-y-1 flex-1">
+                  <Label className="text-xs">Cost paid</Label>
+                  <NumberInput
+                    prefix="₱"
+                    min="0"
+                    step="1"
+                    inputMode="decimal"
+                    placeholder="0"
+                    value={row.cost}
+                    onChange={(e) => setIceRow(row.key, { cost: e.target.value })}
+                    disabled={submitting}
+                    aria-label="Ice cost paid"
+                  />
+                </div>
+                {iceRows.length > 1 ? (
+                  <button
+                    type="button"
+                    onClick={() => removeIceRow(row.key)}
+                    disabled={submitting}
+                    className="text-inkSoft hover:text-coral p-1 shrink-0 pb-2.5"
+                    aria-label="Remove ice row"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                ) : (
+                  <span className="w-6 shrink-0" />
+                )}
+              </div>
+            ))}
+            <button
+              type="button"
+              onClick={addIceRow}
+              disabled={submitting}
+              className="inline-flex items-center gap-1 text-xs text-berry hover:underline"
+            >
+              <Plus className="w-3.5 h-3.5" /> Add another bag size
+            </button>
+            {iceTotalKg > 0 ? (
+              <div className="space-y-1 pt-1">
+                <Label htmlFor="ice_supplier" className="text-xs">
+                  Bought from (supplier)
+                </Label>
+                <Input
+                  id="ice_supplier"
+                  value={iceSupplier}
+                  onChange={(e) => setIceSupplier(e.target.value)}
+                  placeholder="Ice supplier"
+                  disabled={submitting}
+                />
+                <p className="text-[11px] text-inkSoft">
+                  {iceTotalKg} kg total
+                  {iceTotalCost > 0 ? ` · ₱${iceTotalCost.toLocaleString()} payment (COGS)` : ""}
+                </p>
+              </div>
+            ) : null}
+          </div>
         </fieldset>
 
         <div className="space-y-1">

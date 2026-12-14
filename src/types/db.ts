@@ -5263,6 +5263,10 @@ export type Database = {
           variance: number
         }[]
       }
+      record_pos_ice: {
+        Args: { p_shift_id: string; p_ice: Json; p_supplier?: string }
+        Returns: undefined
+      }
       pos_shift_pnl: {
         Args: { p_shift_id: string }
         Returns: {
