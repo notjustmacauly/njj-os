@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Clock, MapPin, LogIn, LogOut, Camera } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
@@ -247,7 +248,12 @@ export function AttendanceClient({
 
       {/* My timesheet — everyone sees their own hours */}
       <div>
-        <h2 className="font-serif font-bold text-lg text-ink mb-2">My timesheet</h2>
+        <div className="flex items-center justify-between gap-2 mb-2">
+          <h2 className="font-serif font-bold text-lg text-ink">My timesheet</h2>
+          <Link href="/dashboard/attendance/timesheet" className="text-sm text-berry hover:underline whitespace-nowrap">
+            Open full timesheet →
+          </Link>
+        </div>
         <div className="grid grid-cols-2 gap-3 max-w-md">
           <HoursTile
             label={`This pay period · ${mine.periodLabel}`}
