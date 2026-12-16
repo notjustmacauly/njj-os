@@ -57,7 +57,7 @@ export default async function PayslipTimesheetPage({ params }: { params: { token
   }
 
   const rows = Array.isArray(t.breakdown) ? t.breakdown : [];
-  const hourly = t.pay_type === "hourly";
+  const showRate = rows.some((r) => n(r.rate) > 0);
   const totalHours = rows.reduce((s, r) => s + netHours(r), 0);
   const totalAmount = rows.reduce((s, r) => s + n(r.amount), 0);
 
@@ -126,7 +126,7 @@ export default async function PayslipTimesheetPage({ params }: { params: { token
                         <th className="py-1.5 text-left font-semibold">In</th>
                         <th className="py-1.5 text-left font-semibold">Out</th>
                         <th className="py-1.5 text-right font-semibold">Hours</th>
-                        {hourly ? <th className="py-1.5 text-right font-semibold">Rate</th> : null}
+                        {showRate ? <th className="py-1.5 text-right font-semibold">Rate</th> : null}
                         <th className="py-1.5 text-right font-semibold">Pay</th>
                       </tr>
                     </thead>
@@ -140,7 +140,7 @@ export default async function PayslipTimesheetPage({ params }: { params: { token
                             {r.break1h ? <span className="text-[10px] text-inkSoft ml-1">(−1h break)</span> : null}
                           </td>
                           <td className="py-1.5 text-right tabular-nums text-ink">{netHours(r).toFixed(2)}</td>
-                          {hourly ? (
+                          {showRate ? (
                             <td className="py-1.5 text-right tabular-nums text-inkSoft">
                               {n(r.rate) > 0 ? formatPHP(n(r.rate)) : "—"}
                             </td>
@@ -151,7 +151,7 @@ export default async function PayslipTimesheetPage({ params }: { params: { token
                       <tr className="font-semibold">
                         <td className="py-2 text-ink" colSpan={3}>Total</td>
                         <td className="py-2 text-right tabular-nums text-ink">{totalHours.toFixed(2)}</td>
-                        {hourly ? <td /> : null}
+                        {showRate ? <td /> : null}
                         <td className="py-2 text-right tabular-nums text-ink">{formatPHP(totalAmount || n(t.base_amount))}</td>
                       </tr>
                     </tbody>
