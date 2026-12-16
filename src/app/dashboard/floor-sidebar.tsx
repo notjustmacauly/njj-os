@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
-import { Clock, ShoppingCart, Coins, UserRound, LogOut } from "lucide-react";
+import { Clock, CalendarClock, ShoppingCart, Coins, UserRound, LogOut } from "lucide-react";
 import { STAFF_EMAIL_DOMAIN, formatPhone } from "@/lib/staff-phone";
 
 // Phone-login accounts have a synthetic email like 639XXXXXXXXX@<domain>.
@@ -25,10 +25,13 @@ type FloorItem = {
   icon: React.ComponentType<{ className?: string }>;
   // Extra path prefixes that keep this item highlighted.
   alsoActive?: string[];
+  // Match only the exact href (so a child route doesn't light up its parent).
+  exact?: boolean;
 };
 
 const FLOOR_ITEMS: FloorItem[] = [
-  { href: "/dashboard/attendance", label: "Time-in", icon: Clock },
+  { href: "/dashboard/attendance", label: "Time-in", icon: Clock, exact: true },
+  { href: "/dashboard/attendance/timesheet", label: "My Timesheet", icon: CalendarClock },
   { href: "/dashboard/pos", label: "Register", icon: ShoppingCart, alsoActive: ["/dashboard/pos"] },
   { href: "/dashboard/payslips", label: "My Payroll", icon: Coins },
   { href: "/dashboard/profile", label: "My Profile", icon: UserRound },
@@ -47,7 +50,7 @@ export function FloorSidebar({ email }: { email: string; role?: string }) {
 
   function isActive(item: FloorItem): boolean {
     if (pathname === item.href) return true;
-    if (pathname.startsWith(item.href + "/")) return true;
+    if (!item.exact && pathname.startsWith(item.href + "/")) return true;
     return (item.alsoActive ?? []).some(
       (p) => pathname === p || pathname.startsWith(p + "/"),
     );
