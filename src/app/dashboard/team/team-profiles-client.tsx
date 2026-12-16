@@ -120,6 +120,18 @@ export function TeamProfilesClient({ profiles, offPeople = [], adminAvailable }:
   const [open, setOpen] = React.useState<Profile | null>(null);
   const [openOff, setOpenOff] = React.useState<OffPerson | null>(null);
   const [inviteOpen, setInviteOpen] = React.useState(false);
+
+  // The open modal renders from a captured snapshot, so after an edit +
+  // router.refresh() delivers fresh props we must re-point it at the updated
+  // record — otherwise a just-saved incident/payslip/edit looks like it
+  // vanished. Closes the modal if the person is gone.
+  React.useEffect(() => {
+    setOpen((cur) => (cur ? profiles.find((p) => p.user_id === cur.user_id) ?? null : cur));
+  }, [profiles]);
+  React.useEffect(() => {
+    setOpenOff((cur) => (cur ? offPeople.find((p) => p.id === cur.id) ?? null : cur));
+  }, [offPeople]);
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
