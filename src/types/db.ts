@@ -5655,6 +5655,7 @@ export type Database = {
       get_delivery_receipt: { Args: { p_token: string }; Returns: Json }
       get_notification_secrets: { Args: never; Returns: Json }
       get_payslip: { Args: { p_token: string }; Returns: Json }
+      get_payslip_timesheet: { Args: { p_token: string }; Returns: Json }
       get_statement_of_account: { Args: { p_partner_id: string }; Returns: Json }
       haversine_m: {
         Args: { lat1: number; lat2: number; lng1: number; lng2: number }

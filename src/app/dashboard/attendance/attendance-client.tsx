@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Clock, MapPin, LogIn, LogOut, Camera } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
@@ -46,29 +45,12 @@ function fmt(iso: string | null): string {
     minute: "2-digit",
   });
 }
-function minutesOf(a: string, b: string | null): number {
-  const end = b ? new Date(b).getTime() : Date.now();
-  return Math.max(0, Math.round((end - new Date(a).getTime()) / 60000));
-}
-function hm(mins: number): string {
-  return `${Math.floor(mins / 60)}h ${mins % 60}m`;
-}
 function duration(a: string, b: string | null): string {
-  return hm(minutesOf(a, b));
-}
-
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-
-// Manila calendar parts for a timestamp (payroll runs on Manila days).
-function manilaYmd(iso: string): { y: number; m: number; d: number } {
-  const s = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Manila",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date(iso));
-  const [y, m, d] = s.split("-").map(Number);
-  return { y, m, d };
+  const end = b ? new Date(b).getTime() : Date.now();
+  const mins = Math.max(0, Math.round((end - new Date(a).getTime()) / 60000));
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return `${h}h ${m}m`;
 }
 
 function getPosition(): Promise<{ lat: number; lng: number; acc: number } | null> {
@@ -108,36 +90,6 @@ export function AttendanceClient({
   const nameOf = (id: string) => members.find((m) => m.user_id === id)?.display_name ?? "—";
   const myRows = rows.filter((r) => r.user_id === currentUserId);
   const openShift = myRows.find((r) => !r.clock_out_at) ?? null;
-
-  // My own timesheet totals, computed from my punches (Manila days). Minutes
-  // count an open shift up to now, matching the owner's "Hours this month".
-  const mine = React.useMemo(() => {
-    const now = manilaYmd(new Date().toISOString());
-    const half: 1 | 2 = now.d <= 15 ? 1 : 2;
-    const sum = (pred: (p: { y: number; m: number; d: number }) => boolean) => {
-      let shifts = 0,
-        minutes = 0,
-        open = 0;
-      for (const r of myRows) {
-        const p = manilaYmd(r.clock_in_at);
-        if (!pred(p)) continue;
-        shifts += 1;
-        minutes += minutesOf(r.clock_in_at, r.clock_out_at);
-        if (!r.clock_out_at) open += 1;
-      }
-      return { shifts, minutes, open };
-    };
-    const inMonth = (p: { y: number; m: number }) => p.y === now.y && p.m === now.m;
-    const period = sum((p) => inMonth(p) && (half === 1 ? p.d <= 15 : p.d >= 16));
-    const month = sum((p) => inMonth(p));
-    const monthName = MONTHS[now.m - 1];
-    return {
-      period,
-      month,
-      periodLabel: half === 1 ? `${monthName} 1–15` : `${monthName} 16–end`,
-      monthLabel: monthName,
-    };
-  }, [myRows]);
 
   // A selfie is required to clock in/out. Tapping Time-in/out opens the camera;
   // the actual punch happens once a photo is captured.
@@ -246,33 +198,6 @@ export function AttendanceClient({
         )}
       </div>
 
-      {/* My timesheet — everyone sees their own hours */}
-      <div>
-        <div className="flex items-center justify-between gap-2 mb-2">
-          <h2 className="font-serif font-bold text-lg text-ink">My timesheet</h2>
-          <Link href="/dashboard/attendance/timesheet" className="text-sm text-berry hover:underline whitespace-nowrap">
-            Open full timesheet →
-          </Link>
-        </div>
-        <div className="grid grid-cols-2 gap-3 max-w-md">
-          <HoursTile
-            label={`This pay period · ${mine.periodLabel}`}
-            value={hm(mine.period.minutes)}
-            shifts={mine.period.shifts}
-            open={mine.period.open}
-          />
-          <HoursTile
-            label={`This month · ${mine.monthLabel}`}
-            value={hm(mine.month.minutes)}
-            shifts={mine.month.shifts}
-            open={mine.month.open}
-          />
-        </div>
-        <p className="text-[11px] text-inkSoft mt-1.5">
-          Totals use your timed-in to timed-out. An open shift counts up to now until you time out.
-        </p>
-      </div>
-
       {/* My recent */}
       <div>
         <h2 className="font-serif font-bold text-lg text-ink mb-2">My recent shifts</h2>
@@ -335,19 +260,6 @@ export function AttendanceClient({
         onCancel={() => { if (!busy) setSelfieKind(null); }}
         onCapture={finishPunch}
       />
-    </div>
-  );
-}
-
-function HoursTile({ label, value, shifts, open }: { label: string; value: string; shifts: number; open: number }) {
-  return (
-    <div className="bg-white border border-border rounded-lg shadow-card px-4 py-3">
-      <div className="text-[11px] uppercase tracking-smallcaps font-semibold text-inkSoft">{label}</div>
-      <div className="text-2xl font-bold mt-0.5 font-mono tabular-nums text-ink">{value}</div>
-      <div className="text-xs text-inkSoft mt-0.5">
-        {shifts} shift{shifts === 1 ? "" : "s"}
-        {open > 0 ? <span className="text-green"> · {open} open</span> : null}
-      </div>
     </div>
   );
 }

@@ -105,6 +105,12 @@ export default async function PayslipPage({ params }: { params: { token: string 
                 <div className="text-xs uppercase tracking-smallcaps font-semibold text-inkSoft mb-1">Hours recorded</div>
                 <div className="text-ink">{p.hours != null && n(p.hours) > 0 ? `${n(p.hours).toFixed(2)} hrs` : "—"}</div>
                 {p.account_name ? <div className="text-inkSoft text-xs mt-1">Paid via {p.account_name}</div> : null}
+                <a
+                  href={`/payslip/${params.token}/timesheet`}
+                  className="text-berry hover:underline text-xs inline-block mt-1.5 print:hidden"
+                >
+                  View timesheet (basis of pay) →
+                </a>
               </div>
             </div>
 

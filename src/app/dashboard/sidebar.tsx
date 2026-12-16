@@ -26,7 +26,6 @@ import {
   Plus,
   ListChecks,
   Clock,
-  CalendarClock,
   CalendarDays,
   HandCoins,
   LayoutGrid,
@@ -45,9 +44,6 @@ type NavItem = {
   financeGroup?: "billing" | "financials" | "spending" | "payroll" | "pos";
   // Extra path prefixes that should also highlight this item.
   alsoActive?: string[];
-  // Match only the exact href (so a child route like /attendance/timesheet
-  // doesn't also light up its parent).
-  exact?: boolean;
 };
 
 // Which finance tab a path belongs to (mirrors the finance sub-nav grouping).
@@ -74,8 +70,7 @@ const SECTIONS: Section[] = [
       { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, roles: TRACKER_ROLES },
       { href: "/dashboard/tasks", label: "Tasks", icon: ListChecks, roles: TRACKER_ROLES },
       { href: "/dashboard/calendar", label: "Calendar", icon: CalendarDays, roles: TRACKER_ROLES },
-      { href: "/dashboard/attendance", label: "Time-in", icon: Clock, roles: TRACKER_ROLES, exact: true },
-      { href: "/dashboard/attendance/timesheet", label: "My Timesheet", icon: CalendarClock, roles: TRACKER_ROLES },
+      { href: "/dashboard/attendance", label: "Time-in", icon: Clock, roles: TRACKER_ROLES },
       { href: "/dashboard/payslips", label: "My Payslips", icon: Coins, roles: TRACKER_ROLES },
       // Submit-only payment/reimbursement requests — restricted marketing role.
       { href: "/dashboard/requests", label: "Requests", icon: HandCoins, roles: ["marketing"] },
@@ -274,11 +269,9 @@ export function Sidebar({ role, email }: { role: Role; email: string }) {
                   const Icon = item.icon;
                   const active = item.financeGroup
                     ? financeGroupForPath(pathname) === item.financeGroup
-                    : item.exact
-                      ? pathname === item.href
-                      : [item.href, ...(item.alsoActive ?? [])].some(
-                          (p) => pathname === p || pathname.startsWith(p + "/"),
-                        );
+                    : [item.href, ...(item.alsoActive ?? [])].some(
+                        (p) => pathname === p || pathname.startsWith(p + "/"),
+                      );
                   return (
                     <Link
                       key={item.href}
