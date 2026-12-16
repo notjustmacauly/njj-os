@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronUp, History, Repeat, ShoppingCart, Trash2, X } from "lucide-react";
+import { ChevronUp, History, Monitor, Repeat, ShoppingCart, Trash2, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -17,6 +17,12 @@ import { CupFlavorPicker } from "./cup-flavor-picker";
 import { FlavorSwapDialog } from "./flavor-swap-dialog";
 import { PaymentMethodToggle } from "./payment-method-toggle";
 import { FREEBIE_METHODS, SKU_EMOJI, type PaymentMethod } from "./pricing";
+import {
+  POS_DISPLAY_CHANNEL,
+  POS_DISPLAY_LS_KEY,
+  type PosDisplayMessage,
+  type PosDisplayState,
+} from "@/lib/pos-display";
 import { ProductButton } from "./product-button";
 import { SessionSummary } from "./session-summary";
 import type {
@@ -135,6 +141,63 @@ export function ActivePosClient({
   const cashNum = cashTendered === "" ? null : Number(cashTendered);
   const cashValid = cashNum !== null && Number.isFinite(cashNum) && cashNum >= total;
   const change = cashNum !== null && Number.isFinite(cashNum) ? cashNum - total : 0;
+
+  // ── Customer-facing second screen (same till) ──────────────────────────
+  // Mirror the cart to a BroadcastChannel so /pos-display (opened on the
+  // extended monitor) shows the running total + GCash QR live.
+  const displayState: PosDisplayState = React.useMemo(
+    () => ({
+      eventName: shift.event_name ?? null,
+      items: cart.map((it) => ({
+        label: it.label,
+        emoji: it.emoji,
+        qty: it.qty,
+        unitPrice: it.unit_price,
+        lineTotal: it.qty * it.unit_price,
+      })),
+      subtotal,
+      discount: discountNum,
+      total,
+      paymentMethod,
+      cashTendered: cashNum,
+      change: cashNum !== null ? change : null,
+      updatedAt: Date.now(),
+    }),
+    [cart, subtotal, discountNum, total, paymentMethod, cashNum, change, shift.event_name],
+  );
+  const displayChannelRef = React.useRef<BroadcastChannel | null>(null);
+  const latestDisplayRef = React.useRef<PosDisplayState>(displayState);
+  latestDisplayRef.current = displayState;
+
+  React.useEffect(() => {
+    if (typeof window === "undefined" || !("BroadcastChannel" in window)) return;
+    const ch = new BroadcastChannel(POS_DISPLAY_CHANNEL);
+    displayChannelRef.current = ch;
+    // When the display opens/refreshes it asks for the current cart.
+    ch.onmessage = (e: MessageEvent<PosDisplayMessage>) => {
+      if (e.data?.type === "request") {
+        ch.postMessage({ type: "state", state: latestDisplayRef.current });
+      }
+    };
+    return () => {
+      ch.close();
+      displayChannelRef.current = null;
+    };
+  }, []);
+
+  React.useEffect(() => {
+    displayChannelRef.current?.postMessage({ type: "state", state: displayState });
+    try {
+      localStorage.setItem(POS_DISPLAY_LS_KEY, JSON.stringify(displayState));
+    } catch {
+      /* private mode / quota — the live channel still works */
+    }
+  }, [displayState]);
+
+  function openCustomerScreen() {
+    // Named target so repeated clicks reuse the same window (drag to monitor 2).
+    window.open("/pos-display", "njj-pos-customer-display", "width=1200,height=800");
+  }
 
   // Every juice line must carry a batch so the sale deducts from inventory.
   // This is the fix for the old silent bug where juice sales recorded with no
@@ -646,6 +709,10 @@ export function ActivePosClient({
               Past shifts
             </Link>
           ) : null}
+          <Button variant="ghost" size="sm" onClick={openCustomerScreen} title="Open the customer-facing screen on your second monitor">
+            <Monitor className="w-3.5 h-3.5" />
+            Customer screen
+          </Button>
           <Button variant="ghost" size="sm" onClick={() => setShowFlavorSwap(true)}>
             <Repeat className="w-3.5 h-3.5" />
             Change flavor
